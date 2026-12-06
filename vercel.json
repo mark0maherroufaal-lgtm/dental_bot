@@ -1,21 +1,19 @@
 {
-  "version": 2,
-  "builds": [
+  "rewrites": [
     {
-      "src": "api/**/*.ts",
-      "use": "@vercel/node"
-    }
-  ],
-  "routes": [
-    {
-      "src": "/webhook",
-      "dest": "/api/bot.ts"
+      "source": "/webhook",
+      "destination": "/api/bot"
     },
     {
-      "src": "/cron",
-      "dest": "/api/cron.ts"
+      "source": "/cron",
+      "destination": "/api/cron"
     }
   ],
+  "functions": {
+    "api/**/*.ts": {
+      "maxDuration": 60
+    }
+  },
   "crons": [
     {
       "path": "/cron?morning=true",
