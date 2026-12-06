@@ -2,13 +2,14 @@
 // Stage 8: Hardened Vercel Webhook Endpoint + Auto-Registration of Telegram Bot Commands Menu
 
 import { VercelRequest, VercelResponse } from "@vercel/node";
+import { BotError } from "grammy";
 import { bot } from "../src/bot";
 import { config } from "../src/core/config";
 import { ErrorRegistry } from "../src/core/ErrorRegistry";
 
 let initialized = false;
 
-const BOT_COMMANDS_MENU = [
+export const BOT_COMMANDS_MENU = [
     { command: "todo", description: "📋 مهامي النهارده" },
     { command: "menu", description: "⚡ إظهار أزرار القائمة السريعة" },
     { command: "req", description: "🦷 سجل متطلبات السكاشن العملي" },
@@ -16,7 +17,9 @@ const BOT_COMMANDS_MENU = [
     { command: "plan", description: "🗓️ تخطيط اليوم وسكاشن الغد" },
     { command: "review", description: "🌙 ملخص إنجاز آخر اليوم" },
     { command: "weekly", description: "📅 التقرير الأسبوعي" },
-    { command: "monthly", description: "📊 المراجعة الشهرية" }
+    { command: "monthly", description: "📊 المراجعة الشهرية" },
+    { command: "status", description: "🩺 فحص حالة السيرفر والداتابيز والـ AI" },
+    { command: "ping", description: "🏓 اختبار سرعة الاتصال" }
 ];
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -48,6 +51,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
     } catch (e) {
         console.error("[Webhook] Error handling Telegram update:", e);
+        try {
+            if (e instanceof BotError) {
+                await bot.errorHandler(e);
+            } else {
+                const chatId =
+                    req.body?.message?.chat?.id ||
+                    req.body?.callback_query?.message?.chat?.id;
+                if (chatId) {
+                    const msg = String((e as any)?.message || e).split("\n")[0].slice(0, 200);
+                    await bot.api
+                        .sendMessage(chatId, `⚠️ حصل خطأ في السيرفر:\n❌ ${msg}`)
+                        .catch(() => {});
+                }
+            }
+        } catch (handlerErr) {
+            console.error("[Webhook] Failed to run errorHandler:", handlerErr);
+        }
     } finally {
         try {
             await ErrorRegistry.getInstance().flush();
