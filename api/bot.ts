@@ -6,18 +6,29 @@ import { BotError } from "grammy";
 import { bot } from "../src/bot";
 import { config } from "../src/core/config";
 import { ErrorRegistry } from "../src/core/ErrorRegistry";
+import { claimProcessedUpdate } from "../src/db/idempotency";
 
 let initialized = false;
 
 export const BOT_COMMANDS_MENU = [
+    { command: "today", description: "🧭 غرفة القيادة اليومية (جدول + مهام + مالية + دايت)" },
     { command: "todo", description: "📋 مهامي النهارده" },
-    { command: "menu", description: "⚡ إظهار أزرار القائمة السريعة" },
+    { command: "budget", description: "💰 المدير المالي والمصروف اليومي الآمن" },
+    { command: "bills", description: "🧾 الالتزامات والفواتير الشهرية" },
+    { command: "diet", description: "🥗 مدرب التغذية المرن والمياه" },
+    { command: "focus", description: "🎯 مؤقت جلسة تركيز (Pomodoro + رن)" },
+    { command: "calltest", description: "📞 اختبار وتفعيل الرن التلقائي المجاني" },
+    { command: "dashboard", description: "🖥️ فتح لوحة Dental Life OS" },
+    { command: "quiz", description: "🦷 كويز إكلينيكي سريع (+15 XP)" },
+    { command: "remember", description: "🧠 حفظ معلومة في الذاكرة الدائمة" },
+    { command: "memories", description: "📚 عرض وإدارة ذاكرتي المحفوظة" },
     { command: "req", description: "🦷 سجل متطلبات السكاشن العملي" },
-    { command: "achievements", description: "🏆 مستوايا ونقاط الـ XP والـ Streak" },
     { command: "plan", description: "🗓️ تخطيط اليوم وسكاشن الغد" },
     { command: "review", description: "🌙 ملخص إنجاز آخر اليوم" },
     { command: "weekly", description: "📅 التقرير الأسبوعي" },
     { command: "monthly", description: "📊 المراجعة الشهرية" },
+    { command: "achievements", description: "🏆 مستوايا ونقاط الـ XP والـ Streak" },
+    { command: "menu", description: "⚡ إظهار أزرار القائمة السريعة" },
     { command: "status", description: "🩺 فحص حالة السيرفر والداتابيز والـ AI" },
     { command: "ping", description: "🏓 اختبار سرعة الاتصال" }
 ];
@@ -47,6 +58,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         const update = req.body;
         if (update && typeof update === "object") {
+            if (typeof update.update_id === "number") {
+                const claimed = await claimProcessedUpdate(update.update_id);
+                if (!claimed) {
+                    console.log(`[Webhook] Duplicate update_id=${update.update_id} skipped.`);
+                    return res.status(200).send("OK");
+                }
+            }
             await bot.handleUpdate(update);
         }
     } catch (e) {

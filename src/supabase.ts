@@ -8,6 +8,11 @@ import {
     getCairoDayNameAr,
     formatTimeToArabic12h
 } from './core/timezone';
+import {
+    filterUserMemories,
+    formatMemoriesForPrompt,
+    MemoryRow
+} from './db/memories';
 
 export const supabase = createClient(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY, {
     auth: {
@@ -112,11 +117,28 @@ export interface LiveDbSnapshot {
     totalXp: number;
     todayExpensesTotal: number;
     monthExpensesTotal: number;
+    activeMemories: Array<{ id?: string; memory_type: string; memory_value: string }>;
 }
 
 // ==========================================
 // Core Helper Functions (Backward-Compatible)
 // ==========================================
+
+export async function ensureUserExists(telegramId: string): Promise<void> {
+    try {
+        await supabase.from('users').upsert(
+            {
+                telegram_id: telegramId,
+                name: 'Dr. Marko',
+                language: 'ar',
+                timezone: 'Africa/Cairo'
+            },
+            { onConflict: 'telegram_id', ignoreDuplicates: true }
+        );
+    } catch {
+        // Non-blocking fallback if users table is absent
+    }
+}
 
 export async function addTodo(task: string, dueDate: string, userId: string): Promise<TaskRow | null> {
     const { data, error } = await supabase
@@ -237,7 +259,8 @@ export async function getLiveDbSnapshot(telegramId: string = config.ADMIN_ID): P
             scheduleRes,
             eventsRes,
             xpRes,
-            monthExpensesRes
+            monthExpensesRes,
+            memoriesRes
         ] = await Promise.all([
             supabase
                 .from('tasks')
@@ -271,7 +294,14 @@ export async function getLiveDbSnapshot(telegramId: string = config.ADMIN_ID): P
                 .from('expenses')
                 .select('amount, created_at, expense_date')
                 .eq('telegram_id', telegramId)
-                .gte('created_at', `${monthStart}T00:00:00Z`)
+                .gte('created_at', `${monthStart}T00:00:00Z`),
+
+            supabase
+                .from('memories')
+                .select('id, telegram_id, memory_type, memory_value, created_at')
+                .eq('telegram_id', telegramId)
+                .order('created_at', { ascending: false })
+                .limit(25)
         ]);
 
         const allTodayTasks = (tasksRes.data || []) as TaskRow[];
@@ -299,6 +329,14 @@ export async function getLiveDbSnapshot(telegramId: string = config.ADMIN_ID): P
             }
         }
 
+        const activeMemories = filterUserMemories((memoriesRes?.data || []) as MemoryRow[])
+            .slice(0, 12)
+            .map((m) => ({
+                id: m.id,
+                memory_type: m.memory_type,
+                memory_value: m.memory_value
+            }));
+
         return {
             todayDate,
             dayNameAr,
@@ -308,7 +346,8 @@ export async function getLiveDbSnapshot(telegramId: string = config.ADMIN_ID): P
             upcomingAcademicEvents,
             totalXp,
             todayExpensesTotal,
-            monthExpensesTotal
+            monthExpensesTotal,
+            activeMemories
         };
     } catch (err) {
         console.error('[Supabase] getLiveDbSnapshot error:', err);
@@ -321,7 +360,8 @@ export async function getLiveDbSnapshot(telegramId: string = config.ADMIN_ID): P
             upcomingAcademicEvents: [],
             totalXp: 0,
             todayExpensesTotal: 0,
-            monthExpensesTotal: 0
+            monthExpensesTotal: 0,
+            activeMemories: []
         };
     }
 }
@@ -354,14 +394,29 @@ export function formatSnapshotForPrompt(snap: LiveDbSnapshot): string {
                   .join(' | ')
             : 'لا توجد امتحانات أو كويزات خلال الـ 3 أيام القادمة';
 
-    return [
+    const memoriesBlock = formatMemoriesForPrompt(
+        (snap.activeMemories || []).map((m) => ({
+            id: m.id,
+            telegram_id: '',
+            memory_type: m.memory_type,
+            memory_value: m.memory_value
+        }))
+    );
+
+    const lines = [
         `[بيانات د. ماركو الحقيقية من الداتابيز الآن — ممنوع تأليف أي بيانات خارجها]:`,
         `- مهام اليوم المتبقية (${snap.pendingTasksToday.length}): ${tasksLine}`,
         `- مهام أُنجزت اليوم: ${snap.completedTasksTodayCount}`,
         `- جدول الكلية اليوم (${snap.dayNameAr}): ${scheduleLine}`,
         `- أحداث أكاديمية قريبة: ${eventsLine}`,
         `- إجمالي XP: ${snap.totalXp} نقطة | مصاريف اليوم: ${snap.todayExpensesTotal} ج.م | مصاريف الشهر: ${snap.monthExpensesTotal} ج.م`
-    ].join('\n');
+    ];
+
+    if (memoriesBlock) {
+        lines.push(memoriesBlock);
+    }
+
+    return lines.join('\n');
 }
 
 /**

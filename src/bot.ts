@@ -2,11 +2,17 @@
 // Stage 8: Main Bot Instance, First-Line Admin Security Shield, Safe Error Handler & Handler Registration
 
 import { Bot } from "grammy";
+import { autoRetry } from "@grammyjs/auto-retry";
 import { setupGeneralCommands } from "./commands/general";
 import { setupScienceCommands } from "./commands/science";
 import { setupGamificationCommands } from "./commands/gamification";
 import { setupTasksCommands } from "./commands/tasks";
 import { setupAuditCommands } from "./commands/audit";
+import { setupQuizCommands } from "./commands/quiz";
+import { setupFinanceCommands } from "./commands/finance";
+import { setupDietCommands } from "./commands/diet";
+import { setupFocusCommands } from "./commands/focus";
+import { setupExecutiveCommands } from "./commands/executive";
 import { setupCallbackHandlers } from "./handlers/callbacks";
 import { setupMessageHandlers } from "./handlers/messages";
 import { AppError, getUserFriendlyErrorMessage } from "./core/errors";
@@ -31,6 +37,8 @@ export const bot = new Bot(config.BOT_TOKEN, {
         supports_join_request_queries: false
     }
 });
+
+bot.api.config.use(autoRetry());
 
 // ==========================================
 // 1. First-Line Central Security Gate (Before ANY command or callback)
@@ -114,6 +122,11 @@ setupScienceCommands(bot);
 setupGamificationCommands(bot);
 setupTasksCommands(bot);
 setupAuditCommands(bot);
+setupQuizCommands(bot);
+setupFinanceCommands(bot);
+setupDietCommands(bot);
+setupFocusCommands(bot);
+setupExecutiveCommands(bot);
 
 // Register message & specialized callback handlers (tdo_, snz1h_, snz1d_, cancel_, delexp_)
 // before generic callback handlers so nothing gets swallowed.

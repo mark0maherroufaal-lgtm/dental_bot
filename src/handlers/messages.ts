@@ -13,9 +13,9 @@ import {
 } from "../gemini";
 import {
     parseCollegeSchedule,
-    parseExpense,
     parseAcademicUpdate
 } from "../ai/parser";
+import { parseExpense } from "../ai/expenses_parser";
 import {
     diffAndApplySchedule,
     addAcademicEvent
@@ -37,6 +37,32 @@ import {
 import { getTodaysTasks } from "../db/tasks";
 import { getTotalXp } from "../db/gamification";
 import { getChatContext, addChatContext } from "../db/context";
+import {
+    extractMemoryFromEgyptianText,
+    isRecallMemoriesQuery,
+    saveMemory,
+    getActiveMemories
+} from "../db/memories";
+import { aiQuotaMesh } from "../core/quotaMesh";
+import {
+    addRecurringCommitment,
+    evaluateBudgetAlertAfterExpense,
+    getBudgetOverview,
+    isFoodOrDrinkExpense,
+    parseEgyptianBudgetIntent,
+    setMonthlyBudget
+} from "../db/finance";
+import {
+    estimateMealMacrosWithFallback,
+    getTodayDietSummary,
+    logMealEntry,
+    logWaterIntake,
+    parseEgyptianDietIntent,
+    updateDietTargets
+} from "../db/diet";
+import { formatBudgetOverviewMessage } from "../commands/finance";
+import { formatTodayDietMessage } from "../commands/diet";
+import { fetchExecutiveTodayBriefing } from "../commands/executive";
 
 // ==========================================
 // Layer 1: 0ms Deterministic Pattern Helpers
@@ -57,9 +83,14 @@ const EXPENSE_SIGNAL_REGEX =
 const EXPENSE_SUMMARY_QUERY_REGEX =
     /(?:صرفت\s*كام|مصاريف\s*(?:النهارده|اليوم|الاسبوع|الأسبوع|الشهر)|ميزانية|ميزانيتي|حساب\s*الأدوات|مصاريف\s*الأسنان)/i;
 
-const REMINDER_START_REGEX = /^(?:فكرني|ذكرني|فكرنى|ذكرنى|remind|schedule task)\b/i;
-const CANCEL_START_REGEX = /^(?:امسح|الغي|إلغاء|الغى|كنسل|cancel|delete task)\b/i;
-const RESCHEDULE_START_REGEX = /^(?:خليها|بدل|أجل|اجل|تأجيل|رحل|reschedule|postpone)\b/i;
+const REMINDER_START_REGEX =
+    /^(?:فكرني|ذكرني|فكرنى|ذكرنى|رن\s*عليا|رن\s*علي|اتصل\s*بيا|صحيني|remind|schedule task)(?=$|\s|[،,.!?])/i;
+const CANCEL_START_REGEX = /^(?:امسح|الغي|إلغاء|الغى|كنسل|cancel|delete task)(?=$|\s|[،,.!?])/i;
+const RESCHEDULE_START_REGEX =
+    /^(?:خليها|بدل|أجل|اجل|تأجيل|رحل|reschedule|postpone)(?=$|\s|[،,.!?])/i;
+
+const EXECUTIVE_BRIEFING_REGEX =
+    /^(?:ملخص\s*يومي|خطة\s*النهارده\s*التنفيذية|تقرير\s*اليوم|يوم[يى]\s*التنفيذي)$/i;
 
 const REMINDER_ANYWHERE_REGEX =
     /(?:فكرني|ذكرني|فكرنى|ذكرنى|أجل|اجل|امسح تذكير|الغي تذكير|الغي مهمة)/i;
@@ -81,12 +112,39 @@ function isCollegeScheduleMessage(text: string): boolean {
     return hasScheduleKeyword || hasDaysAndTimes || hasLegacyColumn;
 }
 
-function detectDeterministicIntent(text: string): string | null {
+export function detectDeterministicIntent(text: string): string | null {
     const trimmed = text.trim();
     const lowerText = trimmed.toLowerCase();
 
     if (isCollegeScheduleMessage(trimmed)) {
         return "COLLEGE_SCHEDULE";
+    }
+
+    if (isRecallMemoriesQuery(trimmed)) {
+        return "RECALL_MEMORIES";
+    }
+
+    if (extractMemoryFromEgyptianText(trimmed)) {
+        return "SAVE_MEMORY";
+    }
+
+    if (EXECUTIVE_BRIEFING_REGEX.test(trimmed)) {
+        return "EXECUTIVE_TODAY";
+    }
+
+    const dietIntent = parseEgyptianDietIntent(trimmed);
+    if (dietIntent) {
+        if (dietIntent.kind === "LOG_WATER") return "DIET_LOG_WATER";
+        if (dietIntent.kind === "SET_TARGETS") return "DIET_SET_TARGETS";
+        if (dietIntent.kind === "SHOW_DIET") return "DIET_SHOW";
+        if (dietIntent.kind === "LOG_MEAL") return "DIET_LOG_MEAL";
+    }
+
+    const budgetIntent = parseEgyptianBudgetIntent(trimmed);
+    if (budgetIntent) {
+        if (budgetIntent.kind === "SET_BUDGET") return "BUDGET_SET";
+        if (budgetIntent.kind === "ADD_BILL") return "BUDGET_ADD_BILL";
+        if (budgetIntent.kind === "SHOW_BUDGET") return "BUDGET_SHOW";
     }
 
     if (EXPENSE_SUMMARY_QUERY_REGEX.test(trimmed)) {
@@ -156,17 +214,25 @@ function formatBriefExpenseReply(saved: Expense): string {
     return `✅ تم تسجيل: ${saved.amount} ${currency} - ${category}${extraInfo}`;
 }
 
-export function buildExpenseUndoKeyboard(expenseId?: string) {
+export function buildExpenseUndoKeyboard(expenseId?: string, savedExpense?: Expense) {
     if (!expenseId) return undefined;
+    const rows: Array<Array<{ text: string; callback_data: string }>> = [];
+    if (savedExpense && isFoodOrDrinkExpense(savedExpense)) {
+        rows.push([
+            {
+                text: "🥗 سجّلها كوجبة في الدايت",
+                callback_data: `expdiet_${expenseId}`
+            }
+        ]);
+    }
+    rows.push([
+        {
+            text: "🗑️ مسح المصروف",
+            callback_data: `delexp_${expenseId}`
+        }
+    ]);
     return {
-        inline_keyboard: [
-            [
-                {
-                    text: "🗑️ مسح المصروف",
-                    callback_data: `delexp_${expenseId}`
-                }
-            ]
-        ]
+        inline_keyboard: rows
     };
 }
 
@@ -187,8 +253,18 @@ async function executeExpenseFlow(
             expense_date: (expenseDetails as any).expense_date || getCurrentDateStr()
         });
 
+        let replyText = formatBriefExpenseReply(savedExpense);
+        try {
+            const budgetAlert = await evaluateBudgetAlertAfterExpense(userId, savedExpense);
+            if (budgetAlert) {
+                replyText = `${replyText}\n\n${budgetAlert}`;
+            }
+        } catch (alertErr) {
+            console.warn("[Router] Budget alert check skipped:", alertErr);
+        }
+
         return {
-            replyText: formatBriefExpenseReply(savedExpense),
+            replyText,
             savedExpense
         };
     }
@@ -207,7 +283,7 @@ async function executeReminderFlow(
         parsed.action = forcedAction;
     }
 
-    return await handleReminderAction(userId, parsed);
+    return await handleReminderAction(userId, parsed, text);
 }
 
 async function executeAcademicEventFlow(text: string, userId: string): Promise<string> {
@@ -317,11 +393,220 @@ export async function processTextIntent(ctx: any, text: string, userId: string) 
 
     // 1. Medical Emergency
     if (intent === "MEDICAL_EMERGENCY") {
+        aiQuotaMesh.recordLocalZeroTokenHit();
         return ctx.reply("🚨 هذه حالة طوارئ! يرجى التوجه لأقرب مستشفى أو الاتصال بالطبيب فوراً.");
+    }
+
+    // 1.2 Executive Daily Command Center Briefing (Layer-0 — 0 tokens)
+    if (intent === "EXECUTIVE_TODAY") {
+        aiQuotaMesh.recordLocalZeroTokenHit();
+        await ctx.replyWithChatAction("typing").catch(() => {});
+        const briefing = await fetchExecutiveTodayBriefing(userId);
+        return ctx.reply(briefing, { parse_mode: "Markdown" });
+    }
+
+    // 1.3 Flexible Diet & Hydration Layer-0 Routing (0 tokens for water/targets/summary/local dictionary meals)
+    if (
+        intent === "DIET_LOG_WATER" ||
+        intent === "DIET_SET_TARGETS" ||
+        intent === "DIET_SHOW" ||
+        intent === "DIET_LOG_MEAL"
+    ) {
+        await ctx.replyWithChatAction("typing").catch(() => {});
+        const dietIntent = parseEgyptianDietIntent(cleanText);
+
+        if (dietIntent?.kind === "LOG_WATER") {
+            aiQuotaMesh.recordLocalZeroTokenHit();
+            const saved = await logWaterIntake(userId, dietIntent.waterMl);
+            const summary = await getTodayDietSummary(userId);
+            const row: Array<{ text: string; callback_data: string }> = [
+                { text: "💧 +250ml", callback_data: "water_250" }
+            ];
+            if (saved?.id) {
+                row.push({ text: "🗑️ مسح", callback_data: `deldiet_${saved.id}` });
+            }
+            return ctx.reply(
+                `💧 تم تسجيل **${dietIntent.waterMl} ml** ميه!\n• إجمالي النهارده: **${summary.consumedWaterMl} / ${summary.profile.daily_water_ml_target} ml** (${summary.waterPercentage}%) — متبقي **${Math.max(0, summary.remainingWaterMl)} ml**`,
+                {
+                    parse_mode: "Markdown",
+                    reply_markup: { inline_keyboard: [row] }
+                }
+            );
+        }
+
+        if (dietIntent?.kind === "SET_TARGETS") {
+            aiQuotaMesh.recordLocalZeroTokenHit();
+            await updateDietTargets(userId, {
+                goalMode: dietIntent.goalMode,
+                calories: dietIntent.calories,
+                proteinG: dietIntent.proteinG,
+                waterMl: dietIntent.waterMl
+            });
+            const summary = await getTodayDietSummary(userId);
+            return ctx.reply(`✅ تم تحديث أهدافك الغذائية بنجاح!\n\n${formatTodayDietMessage(summary)}`, {
+                parse_mode: "Markdown"
+            });
+        }
+
+        if (dietIntent?.kind === "SHOW_DIET") {
+            aiQuotaMesh.recordLocalZeroTokenHit();
+            const summary = await getTodayDietSummary(userId);
+            return ctx.reply(formatTodayDietMessage(summary), { parse_mode: "Markdown" });
+        }
+
+        if (dietIntent?.kind === "LOG_MEAL") {
+            const estimate = await estimateMealMacrosWithFallback(dietIntent.mealText);
+            if (estimate.source === "local_dictionary" || estimate.source === "heuristic_fallback") {
+                aiQuotaMesh.recordLocalZeroTokenHit();
+            }
+            const saved = await logMealEntry(userId, {
+                mealTitle: estimate.mealTitle,
+                calories: estimate.calories,
+                proteinG: estimate.proteinG,
+                carbsG: estimate.carbsG,
+                fatG: estimate.fatG,
+                mealType: dietIntent.mealType || "meal",
+                source: "chat"
+            });
+            const summary = await getTodayDietSummary(userId);
+            const buttons: Array<Array<{ text: string; callback_data: string }>> = [];
+            if (saved?.id) {
+                buttons.push([
+                    { text: "🗑️ مسح الوجبة", callback_data: `deldiet_${saved.id}` }
+                ]);
+            }
+            return ctx.reply(
+                `🥗 تم تسجيل الوجبة: **${estimate.mealTitle}**\n🔥 ${estimate.calories} kcal | 🍗 ${estimate.proteinG}g بروتين | 🍚 ${estimate.carbsG}g كارب | 🥑 ${estimate.fatG}g دهون\n\n• المتبقي النهارده: **${summary.remainingCalories} kcal** و **${summary.remainingProteinG}g بروتين**`,
+                {
+                    parse_mode: "Markdown",
+                    reply_markup: buttons.length > 0 ? { inline_keyboard: buttons } : undefined
+                }
+            );
+        }
+    }
+
+    // 1.4 Smart CFO Budget & Recurring Bills Layer-0 Routing (0 tokens)
+    if (intent === "BUDGET_SET" || intent === "BUDGET_ADD_BILL" || intent === "BUDGET_SHOW") {
+        aiQuotaMesh.recordLocalZeroTokenHit();
+        await ctx.replyWithChatAction("typing").catch(() => {});
+        const budgetIntent = parseEgyptianBudgetIntent(cleanText);
+
+        if (budgetIntent?.kind === "SET_BUDGET") {
+            const saved = await setMonthlyBudget(
+                userId,
+                budgetIntent.monthlyLimit,
+                budgetIntent.category
+            );
+            if (!saved) {
+                return ctx.reply("⚠️ تعذّر حفظ الميزانية حالياً. جرب تاني يا دكتور.");
+            }
+            const overview = await getBudgetOverview(userId);
+            const label =
+                saved.category === "TOTAL"
+                    ? "الميزانية الشهرية الكلية"
+                    : `ميزانية ${saved.category}`;
+            return ctx.reply(
+                `✅ تم ضبط **${label}** على **${saved.monthly_limit} EGP**!\n🟢 المصروف اليومي الآمن الآن: **${overview.safeDailySpend} EGP/يوم** (باقي ${overview.daysLeftInMonth} يوم)`,
+                { parse_mode: "Markdown" }
+            );
+        }
+
+        if (budgetIntent?.kind === "ADD_BILL") {
+            const saved = await addRecurringCommitment(userId, {
+                title: budgetIntent.title,
+                amount: budgetIntent.amount,
+                category: budgetIntent.category,
+                dueDay: budgetIntent.dueDay
+            });
+            if (!saved) {
+                return ctx.reply("⚠️ تعذّر حفظ الالتزام الشهري حالياً. جرب تاني يا دكتور.");
+            }
+            return ctx.reply(
+                `✅ تم تسجيل التزام شهري جديد:\n• **${saved.title}** — **${saved.amount} EGP** (يوم ${saved.due_day} من كل شهر)`,
+                {
+                    parse_mode: "Markdown",
+                    reply_markup: saved.id
+                        ? {
+                              inline_keyboard: [
+                                  [
+                                      {
+                                          text: `✅ تم الدفع هذا الشهر (${saved.amount} ج)`,
+                                          callback_data: `paybill_${saved.id}`
+                                      }
+                                  ]
+                              ]
+                          }
+                        : undefined
+                }
+            );
+        }
+
+        const overview = await getBudgetOverview(userId);
+        return ctx.reply(formatBudgetOverviewMessage(overview), { parse_mode: "Markdown" });
+    }
+
+    // 1.5 Cognitive Long-Term Memory Save / Recall (Layer 1 — 0ms)
+    if (intent === "SAVE_MEMORY") {
+        aiQuotaMesh.recordLocalZeroTokenHit();
+        await ctx.replyWithChatAction("typing").catch(() => {});
+        const extracted = extractMemoryFromEgyptianText(cleanText);
+        if (extracted) {
+            const saved = await saveMemory(
+                userId,
+                extracted.memoryType,
+                extracted.memoryValue,
+                "chat"
+            );
+            if (saved) {
+                return ctx.reply(
+                    `🧠 تمام يا دكتور، حفظتها في ذاكرتي الدائمة:\n• ${saved.memory_value}`,
+                    saved.id
+                        ? {
+                              reply_markup: {
+                                  inline_keyboard: [
+                                      [{ text: "🗑️ مسح", callback_data: `delmem_${saved.id}` }]
+                                  ]
+                              }
+                          }
+                        : undefined
+                );
+            }
+            return ctx.reply("⚠️ تعذّر حفظ المعلومة في الذاكرة حالياً. جرب تاني يا دكتور.");
+        }
+    }
+
+    if (intent === "RECALL_MEMORIES") {
+        aiQuotaMesh.recordLocalZeroTokenHit();
+        await ctx.replyWithChatAction("typing").catch(() => {});
+        const memories = await getActiveMemories(userId, 15);
+        if (memories.length === 0) {
+            return ctx.reply(
+                "🧠 ذاكرتي الدائمة فاضية حالياً يا دكتور!\nتقدر تحفظ أي معلومة بـ /remember أو تكتبلي «افتكر إن ...»."
+            );
+        }
+
+        const lines = ["🧠 **ذاكرتي الدائمة المحفوظة عنك:**", ""];
+        memories.forEach((m, idx) => {
+            lines.push(`${idx + 1}. [${m.memory_type}] ${m.memory_value}`);
+        });
+
+        const inlineRows = memories
+            .filter((m) => Boolean(m.id))
+            .map((m, idx) => [
+                {
+                    text: `🗑️ مسح #${idx + 1}`,
+                    callback_data: `delmem_${m.id}`
+                }
+            ]);
+
+        return ctx.reply(lines.join("\n"), {
+            reply_markup: inlineRows.length > 0 ? { inline_keyboard: inlineRows } : undefined
+        });
     }
 
     // 2. Expense Summary Query ("صرفت كام النهارده / الشهر ده؟")
     if (intent === "EXPENSE_SUMMARY") {
+        aiQuotaMesh.recordLocalZeroTokenHit();
         await ctx.replyWithChatAction("typing").catch(() => {});
         const isToday = /(?:النهارده|اليوم)/i.test(cleanText);
         const isWeek = /(?:الاسبوع|الأسبوع)/i.test(cleanText);
@@ -345,20 +630,26 @@ export async function processTextIntent(ctx: any, text: string, userId: string) 
         const combinedParts = [expenseRes?.replyText, reminderReply].filter(Boolean);
         if (combinedParts.length > 0) {
             return ctx.reply(combinedParts.join("\n\n"), {
-                reply_markup: buildExpenseUndoKeyboard(expenseRes?.savedExpense?.id)
+                reply_markup: buildExpenseUndoKeyboard(
+                    expenseRes?.savedExpense?.id,
+                    expenseRes?.savedExpense
+                )
             });
         }
         intent = "EXPENSE";
     }
 
-    // 4. Expense Flow (With [🗑️ مسح المصروف] interactive button)
+    // 4. Expense Flow (With [🗑️ مسح المصروف] + optional [🥗 سجّلها كوجبة في الدايت] buttons)
     if (intent === "EXPENSE") {
         await ctx.replyWithChatAction("typing").catch(() => {});
         const expenseRes = await executeExpenseFlow(cleanText, userId);
 
         if (expenseRes) {
             return ctx.reply(expenseRes.replyText, {
-                reply_markup: buildExpenseUndoKeyboard(expenseRes.savedExpense.id)
+                reply_markup: buildExpenseUndoKeyboard(
+                    expenseRes.savedExpense.id,
+                    expenseRes.savedExpense
+                )
             });
         }
         return ctx.reply(
@@ -630,8 +921,18 @@ export function setupMessageHandlers(bot: Bot) {
                     expense_date: (expenseDetails as any).expense_date || getCurrentDateStr()
                 });
 
-                return ctx.reply(formatBriefExpenseReply(savedExpense), {
-                    reply_markup: buildExpenseUndoKeyboard(savedExpense.id)
+                let photoReply = formatBriefExpenseReply(savedExpense);
+                try {
+                    const budgetAlert = await evaluateBudgetAlertAfterExpense(userId, savedExpense);
+                    if (budgetAlert) {
+                        photoReply = `${photoReply}\n\n${budgetAlert}`;
+                    }
+                } catch (alertErr) {
+                    console.warn("[Router] Photo budget alert check skipped:", alertErr);
+                }
+
+                return ctx.reply(photoReply, {
+                    reply_markup: buildExpenseUndoKeyboard(savedExpense.id, savedExpense)
                 });
             } else {
                 return ctx.reply(

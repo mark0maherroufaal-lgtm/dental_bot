@@ -1,7 +1,8 @@
 import { createDailyTasks, getTodaysTasks, Task, updateTaskStatus } from "../db/tasks";
-import { getCurrentDateStr } from "../core/timezone";
+import { getCurrentDateStr, getCairoDayOfWeek } from "../core/timezone";
 import { addXpTransaction } from "../db/gamification";
 import { getScheduleForDay } from "../db/schedule";
+import { ensureUserExists } from "../supabase";
 
 const DEFAULT_CORE_HABITS = [
     { title: "📖 قراءة الكتاب المقدس (Bible)", category: "CORE_HABIT", priority: "High", xp_reward: 25 },
@@ -10,6 +11,7 @@ const DEFAULT_CORE_HABITS = [
 ];
 
 export async function ensureTodaysTasks(telegramId: string): Promise<Task[]> {
+    await ensureUserExists(telegramId);
     const todayStr = getCurrentDateStr();
     let tasks = await getTodaysTasks(telegramId, todayStr);
     const existingTitles = new Set(tasks.map(t => t.title));
@@ -24,8 +26,7 @@ export async function ensureTodaysTasks(telegramId: string): Promise<Task[]> {
         }
     }
 
-    const now = new Date();
-    const todayDayOfWeek = now.getDay();
+    const todayDayOfWeek = getCairoDayOfWeek();
     const tomorrowDayOfWeek = (todayDayOfWeek + 1) % 7;
 
     // --- GOLDEN RULE 1: Lecture Today -> Review Today ---

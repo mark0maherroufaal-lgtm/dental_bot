@@ -7,6 +7,14 @@
     {
       "source": "/cron",
       "destination": "/api/cron"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ingest",
+      "destination": "/api/ingest"
     }
   ],
   "functions": {

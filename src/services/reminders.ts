@@ -2,17 +2,20 @@
 // Stage 4 (Updated with Stage 5 Integration): Cairo-Accurate Reminder Service + findNextCourseSession Integration
 
 import { supabase } from "../supabase";
-import { createDailyTasks, Task } from "../db/tasks";
-import { findNextCourseSession } from "../db/schedule";
+import { createDailyTasks, getTodaysTasks, Task } from "../db/tasks";
+import { findNextCourseSession, getScheduleForDay } from "../db/schedule";
 import { DatabaseError } from "../core/errors";
 import { ParsedReminder } from "../gemini";
 import {
     cairoDateTimeToUtcIso,
     formatDateToArabicFriendly,
     formatTimeToArabic12h,
+    getCairoDayOfWeek,
     normalizeTimeStr,
     addDaysToCairoDate
 } from "../core/timezone";
+import { detectRingModeFromText, RingMode } from "./ringEngine";
+import { detectTimeConflict } from "./conflictDetector";
 
 /**
  * Strips filler words ("تذكير", "مهمة", "ميعاد", "الـ") so fuzzy search finds the actual task
@@ -119,9 +122,78 @@ function formatBriefScheduleLine(dateStr: string, timeStr?: string | null): stri
     return friendlyTime ? `${friendlyDate} الساعة ${friendlyTime}` : friendlyDate;
 }
 
+function getCairoDayOfWeekForDate(dateStr: string): number {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    if (!y || !m || !d) return getCairoDayOfWeek();
+    const utcNoon = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+    return getCairoDayOfWeek(utcNoon);
+}
+
+/**
+ * Inserts a notification row with `ring_mode`, automatically falling back without
+ * `ring_mode` if the PostgreSQL migration has not yet been applied.
+ */
+async function insertNotificationWithRingMode(params: {
+    task_id: string;
+    telegram_id: string;
+    scheduled_at: string;
+    ring_mode: RingMode;
+}): Promise<void> {
+    const { error } = await supabase.from("notifications").insert([
+        {
+            task_id: params.task_id,
+            telegram_id: params.telegram_id,
+            scheduled_at: params.scheduled_at,
+            status: "PENDING",
+            ring_mode: params.ring_mode
+        }
+    ]);
+
+    if (error && /ring_mode|column|schema cache/i.test(String(error.message || ""))) {
+        await supabase.from("notifications").insert([
+            {
+                task_id: params.task_id,
+                telegram_id: params.telegram_id,
+                scheduled_at: params.scheduled_at,
+                status: "PENDING"
+            }
+        ]);
+    }
+}
+
+async function checkScheduleConflictSafe(params: {
+    telegramId: string;
+    dateStr: string;
+    timeStr: string;
+    excludeTaskId?: string;
+}): Promise<string | null> {
+    try {
+        const dow = getCairoDayOfWeekForDate(params.dateStr);
+        const [daySchedule, rawDayTasks] = await Promise.all([
+            getScheduleForDay(params.telegramId, dow),
+            getTodaysTasks(params.telegramId, params.dateStr)
+        ]);
+        const dayTasks = params.excludeTaskId
+            ? rawDayTasks.filter((t) => t.id !== params.excludeTaskId)
+            : rawDayTasks;
+
+        const conflict = detectTimeConflict({
+            targetTimeHHMM: params.timeStr,
+            daySchedule,
+            dayTasks
+        });
+
+        return conflict.hasConflict ? conflict.conflictSummary : null;
+    } catch (err) {
+        console.warn("[Reminders] Conflict check skipped:", err);
+        return null;
+    }
+}
+
 export async function handleReminderAction(
     telegramId: string,
-    reminder: ParsedReminder
+    reminder: ParsedReminder,
+    rawUserText?: string
 ): Promise<string> {
     // 1. CREATE REMINDER / TASK
     if (reminder.action === "CREATE") {
@@ -145,6 +217,19 @@ export async function handleReminderAction(
             }
         }
 
+        const ringMode = detectRingModeFromText(
+            rawUserText || reminder.task,
+            reminder.priority
+        );
+
+        const conflictSummary = finalTime
+            ? await checkScheduleConflictSafe({
+                  telegramId,
+                  dateStr: finalDate,
+                  timeStr: finalTime
+              })
+            : null;
+
         const tasks = await createDailyTasks(telegramId, [
             {
                 title: reminder.task,
@@ -160,18 +245,23 @@ export async function handleReminderAction(
         const task = tasks[0];
         if (task && finalTime) {
             const scheduledAtIso = cairoDateTimeToUtcIso(finalDate, finalTime);
-            await supabase.from("notifications").insert([
-                {
-                    task_id: task.id,
-                    telegram_id: telegramId,
-                    scheduled_at: scheduledAtIso,
-                    status: "PENDING"
-                }
-            ]);
+            await insertNotificationWithRingMode({
+                task_id: task.id,
+                telegram_id: telegramId,
+                scheduled_at: scheduledAtIso,
+                ring_mode: ringMode
+            });
         }
 
         const scheduleLine = formatBriefScheduleLine(finalDate, finalTime);
-        return `✅ تم!\n📌 المهمة: ${reminder.task}\n📅 الميعاد: ${scheduleLine}`;
+        const lines = [`✅ تم!\n📌 المهمة: ${reminder.task}\n📅 الميعاد: ${scheduleLine}`];
+        if (ringMode === "CALL_IMMEDIATE") {
+            lines.push(`📞 تم تفعيل الرن التلقائي (مكالمة/منبّه) في الميعاد!`);
+        }
+        if (conflictSummary) {
+            lines.push(`⚠️ تنبيه تعارض: ${conflictSummary}`);
+        }
+        return lines.join("\n");
     }
 
     // 2. CANCEL OR RESCHEDULE EXISTING TASK
@@ -209,6 +299,20 @@ export async function handleReminderAction(
             ? normalizeTimeStr(reminder.time)
             : targetTask.time || null;
 
+        const ringMode = detectRingModeFromText(
+            rawUserText || targetTask.title,
+            reminder.priority || targetTask.priority
+        );
+
+        const conflictSummary = newTime
+            ? await checkScheduleConflictSafe({
+                  telegramId,
+                  dateStr: newDate,
+                  timeStr: newTime,
+                  excludeTaskId: targetTask.id
+              })
+            : null;
+
         await supabase
             .from("tasks")
             .update({
@@ -227,18 +331,23 @@ export async function handleReminderAction(
 
         if (newTime) {
             const scheduledAtIso = cairoDateTimeToUtcIso(newDate, newTime);
-            await supabase.from("notifications").insert([
-                {
-                    task_id: targetTask.id,
-                    telegram_id: telegramId,
-                    scheduled_at: scheduledAtIso,
-                    status: "PENDING"
-                }
-            ]);
+            await insertNotificationWithRingMode({
+                task_id: targetTask.id,
+                telegram_id: telegramId,
+                scheduled_at: scheduledAtIso,
+                ring_mode: ringMode
+            });
         }
 
         const scheduleLine = formatBriefScheduleLine(newDate, newTime);
-        return `✅ تم!\n📌 المهمة: ${targetTask.title}\n📅 الميعاد: ${scheduleLine}`;
+        const lines = [`✅ تم!\n📌 المهمة: ${targetTask.title}\n📅 الميعاد: ${scheduleLine}`];
+        if (ringMode === "CALL_IMMEDIATE") {
+            lines.push(`📞 تم تفعيل الرن التلقائي (مكالمة/منبّه) في الميعاد!`);
+        }
+        if (conflictSummary) {
+            lines.push(`⚠️ تنبيه تعارض: ${conflictSummary}`);
+        }
+        return lines.join("\n");
     }
 
     return "❌ مقدرتش أفهم الإجراء المطلوب للتذكير.";

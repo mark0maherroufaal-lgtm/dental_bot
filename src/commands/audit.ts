@@ -1,15 +1,18 @@
 import { Bot } from "grammy";
 import { ErrorRegistry } from "../core/ErrorRegistry";
 import { supabase } from "../supabase";
-import { chatGemini } from "../gemini";
+import { config, isAuthorizedAdmin } from "../core/config";
 import { getTodaysTasks } from "../db/tasks";
 import { getCurrentDateStr } from "../core/timezone";
+import { aiQuotaMesh, ALL_PROVIDERS } from "../core/quotaMesh";
+import { getRingSetupStatus } from "../services/ringEngine";
 
 export async function performHealthCheck(bot: Bot) {
     const status = {
         telegram: "OK",
         database: "OK",
         gemini: "OK",
+        groq: "OK",
         tasks: "OK",
         runtime: "OK",
         health: 100,
@@ -25,71 +28,82 @@ export async function performHealthCheck(bot: Bot) {
         status.health -= 15;
     }
 
-    // DB Check
+    // DB Check (queries core `tasks` table)
     try {
-        const { error } = await supabase.from('todos').select('id').limit(1);
+        const { error } = await supabase.from("tasks").select("id").limit(1);
         if (error) {
             throw new Error(error.message);
         }
     } catch (e: any) {
         status.database = "FAIL";
         status.issues.push("Database: " + e.message);
-        status.health -= 20;
+        status.health -= 30;
     }
 
     // Tasks & Notifications check
     try {
-        const { count, error } = await supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+        const { count, error } = await supabase
+            .from("tasks")
+            .select("id", { count: "exact", head: true })
+            .eq("status", "pending");
         if (!error) (status as any).pendingTasks = count || 0;
-        
-        const { count: notifCount, error: notifErr } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('status', 'PENDING');
+
+        const { count: notifCount, error: notifErr } = await supabase
+            .from("notifications")
+            .select("id", { count: "exact", head: true })
+            .eq("status", "PENDING");
         if (!notifErr) (status as any).pendingNotifs = notifCount || 0;
-        
-        const { count: failCount, error: failErr } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('status', 'FAILED');
+
+        const { count: failCount, error: failErr } = await supabase
+            .from("notifications")
+            .select("id", { count: "exact", head: true })
+            .eq("status", "FAILED");
         if (!failErr) (status as any).failedNotifs = failCount || 0;
 
-        await getTodaysTasks("5785296270", getCurrentDateStr()); // test with admin ID
+        await getTodaysTasks(config.ADMIN_ID, getCurrentDateStr());
     } catch (e: any) {
         status.tasks = "FAIL";
         status.issues.push("Tasks DB: " + e.message);
         status.health -= 20;
     }
 
-    // API (Gemini) Check 
-    try {
-        if (!process.env.GEMINI_API_KEY) {
-            throw new Error("Missing GEMINI_API_KEY");
-        }
-    } catch (e: any) {
-        status.gemini = "FAIL";
-        status.issues.push("Gemini: " + e.message);
-        status.health -= 20;
+    // API Keys Check (Gemini + Groq)
+    if (!config.GEMINI_API_KEY) {
+        status.gemini = "MISSING";
+        status.issues.push("Gemini: Missing GEMINI_API_KEY");
+        status.health -= 15;
+    }
+
+    if (!config.GROQ_API_KEY) {
+        status.groq = "MISSING";
+        status.issues.push("Groq: Missing GROQ_API_KEY");
+        status.health -= 10;
     }
 
     // Runtime Check
     try {
         const mem = process.memoryUsage();
-        if (mem.rss > 500 * 1024 * 1024) { // over 500MB is suspicious for a simple bot
+        if (mem.rss > 500 * 1024 * 1024) {
             throw new Error("High Memory Usage");
         }
     } catch (e: any) {
         status.runtime = "FAIL";
         status.issues.push("Runtime: " + e.message);
-        status.health -= 20;
+        status.health -= 10;
     }
 
+    status.health = Math.max(0, status.health);
     return status;
 }
 
 export function setupAuditCommands(bot: Bot) {
     bot.command("status", async (ctx) => {
-        const userId = String(ctx.from?.id);
-        const adminId = process.env.ADMIN_ID || process.env.ADMIN_TELEGRAM_ID;
-        if (userId !== adminId) return;
+        const userId = String(ctx.from?.id || "");
+        if (!isAuthorizedAdmin(userId)) return;
 
-        await ctx.replyWithChatAction("typing");
+        await ctx.replyWithChatAction("typing").catch(() => {});
         const health = await performHealthCheck(bot);
-        
+
         const registry = ErrorRegistry.getInstance();
         const activeErrors = registry.getActiveErrors();
         const allErrors = registry.getAllErrors();
@@ -97,11 +111,20 @@ export function setupAuditCommands(bot: Bot) {
         const totalCount = allErrors.length;
 
         let reply = `📊 BOT STATUS\n\n`;
-        reply += `${health.telegram === 'OK' ? '🟢' : '🔴'} Telegram: ${health.telegram}\n`;
-        reply += `${health.database === 'OK' ? '🟢' : '🔴'} Database: ${health.database}\n`;
-        reply += `${health.gemini === 'OK' ? '🟢' : '🔴'} Gemini: ${health.gemini}\n`;
-        reply += `${health.tasks === 'OK' ? '🟢' : '🔴'} Tasks: ${health.tasks}\n`;
-        reply += `${health.runtime === 'OK' ? '🟢' : '🔴'} Runtime: ${health.runtime}\n\n`;
+        reply += `${health.telegram === "OK" ? "🟢" : "🔴"} Telegram: ${health.telegram}\n`;
+        reply += `${health.database === "OK" ? "🟢" : "🔴"} Database: ${health.database}\n`;
+        reply += `${health.gemini === "OK" ? "🟢" : "🔴"} Gemini Key: ${health.gemini}\n`;
+        reply += `${health.groq === "OK" ? "🟢" : "🟡"} Groq Key: ${health.groq}\n`;
+        reply += `${health.tasks === "OK" ? "🟢" : "🔴"} Tasks: ${health.tasks}\n`;
+        reply += `${health.runtime === "OK" ? "🟢" : "🔴"} Runtime: ${health.runtime}\n\n`;
+
+        if (health.issues.length > 0) {
+            reply += `⚠️ DETECTED ISSUES:\n`;
+            for (const issue of health.issues) {
+                reply += `• ${issue.slice(0, 150)}\n`;
+            }
+            reply += `\n`;
+        }
 
         reply += `⚙️ WORKLOAD\n`;
         reply += `⏳ Pending Tasks: ${(health as any).pendingTasks || 0}\n`;
@@ -126,15 +149,32 @@ export function setupAuditCommands(bot: Bot) {
         reply += `Open: ${openCount}\n`;
         reply += `Fixed: ${fixedCount}\n\n`;
 
+        const mesh = aiQuotaMesh.getMeshStatusSnapshot();
+        reply += `🧠 AI QUOTA MESH (5 Free Providers)\n`;
+        for (const provider of ALL_PROVIDERS) {
+            const p = mesh.providers[provider];
+            const dot = p.configuredKeys === 0 ? "⚪" : p.healthyKeys > 0 ? "🟢" : "🟡";
+            reply += `${dot} ${provider}: ${p.healthyKeys}/${p.configuredKeys} keys healthy (calls: ${p.calls})\n`;
+        }
+        reply += `• AI Calls: ${mesh.totalAiCalls} | Cache Hits: ${mesh.cacheHits} | 0-Token Local Hits: ${mesh.localZeroTokenHits}\n\n`;
+
+        const ring = getRingSetupStatus();
+        reply += `📞 PHONE RING STATUS\n`;
+        reply += `• CallMeBot: ${ring.callMeBotConfigured ? "🟢 Ready" : "⚪ Not Configured"}\n`;
+        reply += `• ntfy.sh: ${ring.ntfyConfigured ? "🟢 Ready" : "⚪ Not Configured"}\n`;
+        if (!ring.anyConfigured) {
+            reply += `• Hint: Run /calltest for 10-second free setup\n`;
+        }
+        reply += `\n`;
+
         reply += `📊 HEALTH: ${health.health}%`;
 
         return ctx.reply(reply);
     });
 
     bot.command("errors", async (ctx) => {
-        const userId = String(ctx.from?.id);
-        const adminId = process.env.ADMIN_ID || process.env.ADMIN_TELEGRAM_ID;
-        if (userId !== adminId) return;
+        const userId = String(ctx.from?.id || "");
+        if (!isAuthorizedAdmin(userId)) return;
 
         const registry = ErrorRegistry.getInstance();
         const allErrors = registry.getAllErrors().slice(0, 20); // last 20
@@ -157,9 +197,8 @@ export function setupAuditCommands(bot: Bot) {
     });
 
     bot.command("error", async (ctx) => {
-        const userId = String(ctx.from?.id);
-        const adminId = process.env.ADMIN_ID || process.env.ADMIN_TELEGRAM_ID;
-        if (userId !== adminId) return;
+        const userId = String(ctx.from?.id || "");
+        if (!isAuthorizedAdmin(userId)) return;
 
         const id = ctx.message?.text?.split(' ')[1];
         if (!id) return ctx.reply("الرجاء إدخال ID: /error ERR-YYYY-XXXXXX");
@@ -195,11 +234,10 @@ export function setupAuditCommands(bot: Bot) {
     });
     
     bot.command("audit", async (ctx) => {
-        const userId = String(ctx.from?.id);
-        const adminId = process.env.ADMIN_ID || process.env.ADMIN_TELEGRAM_ID;
-        if (userId !== adminId) return;
+        const userId = String(ctx.from?.id || "");
+        if (!isAuthorizedAdmin(userId)) return;
 
-        await ctx.replyWithChatAction("typing");
+        await ctx.replyWithChatAction("typing").catch(() => {});
         const health = await performHealthCheck(bot);
         const registry = ErrorRegistry.getInstance();
         const activeErrors = registry.getActiveErrors();

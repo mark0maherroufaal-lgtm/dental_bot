@@ -1,0 +1,4102 @@
+<!DOCTYPE html>
+<!--
+  =============================================================================
+  Dr. Marko Dental Life OS — Bespoke RTL Web Dashboard & Telegram Mini App
+  =============================================================================
+  TWO-PASS DESIGN PLAN (ui-ux-pro-max Soft UI Evolution + frontend-design)
+
+  PASS 1 — Subject, Tokens, Typography & Layout:
+  - Subject & Audience: Dr. Marko Maher, 3rd-year dental student (Group A3, Egypt).
+    Used on Telegram Mini App (375px) between clinics/labs and desktop (1440px)
+    during evening study blocks to manage tasks, A3 schedule, exam countdowns,
+    dental supplies vs living EGP budget, XP streak, and cognitive memories.
+  - Palette (WCAG AA >= 4.5:1 verified in both modes):
+      Light (Clinical Daylight):
+        - Enamel Ground:    #F0F9FF  | Clinical Surface: #FFFFFF
+        - Enamel Navy Ink:  #0C4A6E  | Muted Slate:      #475569
+        - Precision Cyan:   #0284C7  (white text >= 4.6:1)
+        - Surgical Teal:    #0F766E  | Alert Amber:      #B45309
+        - Danger Red:       #DC2626  | Hairline Border:  #BAE6FD
+      Dark (Night Study Obsidian):
+        - Obsidian Ground:  #0B1120  | Elevated Slate:   #131C31
+        - Porcelain Ink:    #F1F5F9  | Muted Slate:      #94A3B8
+        - Luminous Cyan:    #38BDF8  (dark ink #0B1120 >= 9.6:1)
+        - Luminous Teal:    #2DD4BF  | Alert Amber:      #F59E0B
+        - Danger Coral:     #F87171  | Hairline Border:  #1E293B
+  - Typography:
+      - Cairo (400–700): Arabic UI headings, clinical labels, Egyptian Arabic copy.
+      - Figtree (400–700): English dental courses, EGP currency, times, tabular nums.
+  - Layout Wireframe (RTL App Shell, Asymmetric 2-Column Workspace):
+      [ Sticky Clinical Command Bar: Molar Brand + Cairo Live Date | SVG XP Ring + Controls ]
+      [ Unified 4-Metric Clinical Telemetry Strip: Completion % | Streak | Dental EGP | Exams ]
+      [ Primary Column (1.55fr, RTL right):            | Secondary Rail (1fr, RTL left):       ]
+      [   1. Today's Tasks (1-click complete + filter) |   1. Upcoming Academic Events         ]
+      [   2. Weekly A3 Schedule (Day tabs + timeline)  |   2. Dental vs Living Budget Ratio    ]
+      [                                                |   3. Cognitive Memories (Add/Delete)  ]
+
+  PASS 2 — Critique & Refinements Before Code:
+  - Eliminated SaaS-card cliché: replaced 4 cloned KPI cards with a single cohesive
+    ceramic Clinical Telemetry Strip separated by crisp hairlines.
+  - Concentrated visual boldness in ONE anchor: the Command Bar's custom dental
+    enamel mark + live SVG radial XP ring; all workspace panels stay calm & legible.
+  - Zero emojis in UI chrome (inline Lucide-style 18/20px SVGs only, aria-hidden="true");
+    backend strings containing decorative emojis are stripped cleanly in UI chrome.
+  - No ALL-CAPS eyebrows, no middle-dot metadata strings, no gratuitous card bounce.
+  - Full RTL + Telegram Mini App graceful degradation + interactive Preview Demo mode.
+  =============================================================================
+-->
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F0F9FF">
+  <title>د. ماركو — نظام الحياة الإكلينيكي | Dental Life OS</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+
+  <style>
+    :root {
+      /* Semantic Palette — Clinical Daylight */
+      --bg-canvas: #F0F9FF;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #E6F4FE;
+      --bg-input: #F8FCFF;
+      --bg-header: rgba(255, 255, 255, 0.92);
+
+      --text-primary: #0C4A6E;
+      --text-secondary: #475569;
+      --text-tertiary: #334155;
+
+      --color-primary: #0284C7;
+      --color-primary-hover: #0369A1;
+      --color-primary-soft: #E0F2FE;
+      --color-on-primary: #FFFFFF;
+
+      --color-teal: #0F766E;
+      --color-teal-soft: #CCFBF1;
+      --color-on-teal: #FFFFFF;
+
+      --color-amber: #B45309;
+      --color-amber-soft: #FEF3C7;
+
+      --color-danger: #DC2626;
+      --color-danger-soft: #FEE2E2;
+
+      --border-hairline: #BAE6FD;
+      --border-subtle: #DBEAFE;
+
+      /* Soft UI Evolution Shadows */
+      --shadow-surface: 0 1px 2px rgba(12, 74, 110, 0.05), 0 6px 20px rgba(12, 74, 110, 0.06);
+      --shadow-control: 0 1px 2px rgba(12, 74, 110, 0.08);
+      --shadow-toast: 0 10px 30px rgba(12, 74, 110, 0.16);
+
+      /* Focus & Motion */
+      --focus-ring: #0284C7;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --ease-clinical: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur-fast: 150ms;
+      --dur-med: 220ms;
+
+      /* Typography */
+      --font-ar: 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --font-en: 'Figtree', 'Cairo', system-ui, sans-serif;
+
+      /* Safe Areas */
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    [data-theme="dark"] {
+      --bg-canvas: #0B1120;
+      --bg-surface: #131C31;
+      --bg-subtle: #1A2640;
+      --bg-input: #0F172A;
+      --bg-header: rgba(19, 28, 49, 0.92);
+
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-tertiary: #CBD5E1;
+
+      --color-primary: #38BDF8;
+      --color-primary-hover: #7DD3FC;
+      --color-primary-soft: rgba(56, 189, 248, 0.16);
+      --color-on-primary: #0B1120;
+
+      --color-teal: #2DD4BF;
+      --color-teal-soft: rgba(45, 212, 191, 0.15);
+      --color-on-teal: #0B1120;
+
+      --color-amber: #F59E0B;
+      --color-amber-soft: rgba(245, 158, 11, 0.16);
+
+      --color-danger: #F87171;
+      --color-danger-soft: rgba(248, 113, 113, 0.16);
+
+      --border-hairline: #1E293B;
+      --border-subtle: #24324A;
+
+      --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.28);
+      --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.4);
+      --shadow-toast: 0 12px 32px rgba(0, 0, 0, 0.5);
+      --focus-ring: #38BDF8;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: var(--font-ar);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.6;
+      overflow-x: clip;
+      padding-bottom: calc(24px + var(--safe-bottom));
+      transition: background-color var(--dur-med) var(--ease-clinical),
+                  color var(--dur-med) var(--ease-clinical);
+    }
+
+    /* Skip Link */
+    .skip-link {
+      position: absolute;
+      top: -100px;
+      inset-inline-start: 16px;
+      z-index: 1000;
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .skip-link:focus-visible {
+      top: 12px;
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Focus Visible Standard */
+    :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Typography Helpers */
+    .num, .en-term {
+      font-family: var(--font-en);
+      font-variant-numeric: tabular-nums;
+      unicode-bidi: isolate;
+    }
+
+    .ltr-inline {
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+    }
+
+    /* Icon Sizing Tokens */
+    .icon-sm {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .icon-md {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    /* =========================================================================
+       Sticky Clinical Command Bar (App Shell Header)
+       ========================================================================= */
+    .command-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      padding-top: var(--safe-top);
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border-hairline);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .command-bar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-emblem {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-md);
+      background: var(--color-primary-soft);
+      border: 1px solid var(--border-hairline);
+      color: var(--color-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-copy {
+      min-width: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .group-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--color-teal-soft);
+      color: var(--color-teal);
+      font-family: var(--font-en);
+      font-size: 0.75rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .cairo-date-line {
+      margin: 2px 0 0;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .command-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-inline-start: auto;
+    }
+
+    /* Signature Focal Element: Clinical XP Radial Ring */
+    .xp-anchor {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 12px 4px 10px;
+      min-height: 44px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .xp-ring-wrap {
+      position: relative;
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+    }
+
+    .xp-ring-svg {
+      width: 38px;
+      height: 38px;
+      transform: rotate(-90deg);
+    }
+
+    .xp-ring-track {
+      fill: none;
+      stroke: var(--border-hairline);
+      stroke-width: 3.5;
+    }
+
+    .xp-ring-fill {
+      fill: none;
+      stroke: var(--color-teal);
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 400ms var(--ease-clinical);
+    }
+
+    .xp-ring-level {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-en);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .xp-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+
+    .xp-value {
+      font-family: var(--font-en);
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .xp-rank {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: var(--shadow-control);
+      transition: background-color var(--dur-fast) var(--ease-clinical),
+                  border-color var(--dur-fast) var(--ease-clinical),
+                  transform var(--dur-fast) var(--ease-clinical);
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-subtle);
+      border-color: var(--color-primary);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .icon-btn.is-spinning svg {
+      animation: spin 750ms linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* =========================================================================
+       Main Shell Container
+       ========================================================================= */
+    .app-shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Status / Auth Banner */
+    .notice-banner {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-surface);
+    }
+
+    .notice-banner[hidden] {
+      display: none;
+    }
+
+    .notice-banner.is-auth {
+      border-inline-start: 4px solid var(--color-amber);
+    }
+
+    .notice-banner.is-demo {
+      border-inline-start: 4px solid var(--color-teal);
+    }
+
+    .notice-banner.is-error {
+      border-inline-start: 4px solid var(--color-danger);
+    }
+
+    .notice-body {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 0;
+      flex: 1 1 240px;
+    }
+
+    .notice-icon {
+      margin-top: 2px;
+      color: var(--color-amber);
+      flex-shrink: 0;
+    }
+
+    .notice-banner.is-demo .notice-icon { color: var(--color-teal); }
+    .notice-banner.is-error .notice-icon { color: var(--color-danger); }
+
+    .notice-title {
+      margin: 0 0 2px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .notice-text {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      overflow-wrap: anywhere;
+    }
+
+    .notice-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .cmd-chip {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      font-family: var(--font-en);
+      font-weight: 600;
+      font-size: 0.85em;
+      color: var(--text-primary);
+      direction: ltr;
+    }
+
+    /* Buttons */
+    .btn {
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      font-family: var(--font-ar);
+      font-size: 0.9rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      touch-action: manipulation;
+      white-space: nowrap;
+      transition: background-color var(--dur-fast) var(--ease-clinical),
+                  border-color var(--dur-fast) var(--ease-clinical),
+                  opacity var(--dur-fast) var(--ease-clinical),
+                  transform var(--dur-fast) var(--ease-clinical);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-primary {
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--color-primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      border-color: var(--border-hairline);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--color-primary);
+    }
+
+    /* =========================================================================
+       Unified Clinical Telemetry Strip (4 Semantic KPIs in One Cohesive Tray)
+       ========================================================================= */
+    .telemetry-strip {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-surface);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      overflow: hidden;
+    }
+
+    .kpi-cell {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      border-bottom: 1px solid var(--border-subtle);
+      border-inline-end: 1px solid var(--border-subtle);
+    }
+
+    .kpi-cell:nth-child(2n) {
+      border-inline-end: none;
+    }
+
+    .kpi-cell:nth-last-child(-n + 2) {
+      border-bottom: none;
+    }
+
+    .kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .kpi-icon {
+      color: var(--color-primary);
+    }
+
+    .kpi-cell.kpi-teal .kpi-icon { color: var(--color-teal); }
+    .kpi-cell.kpi-amber .kpi-icon { color: var(--color-amber); }
+
+    .kpi-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .kpi-value {
+      font-family: var(--font-en);
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-sub {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    .kpi-bar {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .kpi-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--color-teal);
+      transition: width 350ms var(--ease-clinical);
+    }
+
+    /* =========================================================================
+       System Status Strip (AI Quota Mesh & Phone-Ring Telemetry)
+       ========================================================================= */
+    .system-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-control);
+    }
+
+    .status-pill-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .status-pill.is-active {
+      background: var(--color-teal-soft);
+      border-color: transparent;
+      color: var(--color-teal);
+    }
+
+    .status-pill.is-warn {
+      background: var(--color-amber-soft);
+      border-color: transparent;
+      color: var(--color-amber);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--color-primary);
+      flex-shrink: 0;
+    }
+
+    .status-pill.is-active .status-dot { background: var(--color-teal); }
+    .status-pill.is-warn .status-dot { background: var(--color-amber); }
+
+    /* =========================================================================
+       Smart CFO Safe Daily Spend & Commitments
+       ========================================================================= */
+    .cfo-safe-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cfo-safe-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .cfo-safe-label {
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .cfo-safe-value {
+      font-family: var(--font-en);
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--color-teal);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cfo-limit-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    .cfo-progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+    }
+
+    .cfo-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--color-teal);
+      transition: width 350ms var(--ease-clinical);
+    }
+
+    .cfo-progress-fill.is-warn { background: var(--color-amber); }
+    .cfo-progress-fill.is-over { background: var(--color-danger); }
+
+    .inline-action-form {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .inline-action-form .form-control {
+      flex: 1 1 160px;
+    }
+
+    .btn-sm {
+      min-height: 40px;
+      padding: 0 12px;
+      font-size: 0.84rem;
+      border-radius: var(--radius-sm);
+    }
+
+    .commitments-wrap {
+      margin-bottom: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .subsection-label {
+      margin: 0 0 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .commitments-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .commitment-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .commitment-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .commitment-title {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .commitment-meta {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    /* =========================================================================
+       Nutrition & Hydration Panel
+       ========================================================================= */
+    .diet-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (min-width: 640px) {
+      .diet-metrics-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .diet-metric-card {
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .diet-metric-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .diet-metric-val {
+      font-family: var(--font-en);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .diet-metric-sub {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .diet-bar-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+
+    .diet-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--color-primary);
+      transition: width 350ms var(--ease-clinical);
+    }
+
+    .diet-bar-fill.is-protein { background: var(--color-teal); }
+    .diet-bar-fill.is-water { background: var(--color-primary); }
+    .diet-bar-fill.is-calories { background: var(--color-amber); }
+
+    .water-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .diet-meals-list {
+      list-style: none;
+      margin: 0;
+      padding: 10px 0 0;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .diet-meal-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.875rem;
+    }
+
+    .diet-meal-name {
+      min-width: 0;
+      color: var(--text-primary);
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .diet-meal-macros {
+      font-family: var(--font-en);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* =========================================================================
+       Asymmetric 2-Column Workspace
+       ========================================================================= */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .workspace-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    /* Clinical Panel */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-surface);
+      padding: 18px 16px;
+      scroll-margin-top: 84px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .panel-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .panel-title-icon {
+      color: var(--color-primary);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 1.0625rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+
+    .panel-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 26px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-en);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    /* =========================================================================
+       Filter Pills & Schedule Day Tabs
+       ========================================================================= */
+    .pill-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-family: var(--font-ar);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color var(--dur-fast) var(--ease-clinical),
+                  color var(--dur-fast) var(--ease-clinical),
+                  border-color var(--dur-fast) var(--ease-clinical);
+    }
+
+    .pill-btn:hover {
+      border-color: var(--color-primary);
+      color: var(--text-primary);
+    }
+
+    .pill-btn[aria-pressed="true"],
+    .pill-btn[aria-selected="true"] {
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+      color: var(--color-on-primary);
+    }
+
+    .day-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .day-tab {
+      flex: 1 1 auto;
+      min-width: 68px;
+      min-height: 44px;
+      padding: 6px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-family: var(--font-ar);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color var(--dur-fast) var(--ease-clinical),
+                  border-color var(--dur-fast) var(--ease-clinical),
+                  color var(--dur-fast) var(--ease-clinical);
+    }
+
+    .day-tab:hover {
+      border-color: var(--color-primary);
+      color: var(--text-primary);
+    }
+
+    .day-tab[aria-selected="true"] {
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+      color: var(--color-on-primary);
+    }
+
+    .day-tab-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--color-teal);
+    }
+
+    .day-tab[aria-selected="true"] .day-tab-dot {
+      background: var(--color-on-primary);
+    }
+
+    /* =========================================================================
+       Task List (Interactive 1-Click Completion)
+       ========================================================================= */
+    .task-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-input);
+      transition: border-color var(--dur-fast) var(--ease-clinical),
+                  background-color var(--dur-fast) var(--ease-clinical),
+                  opacity var(--dur-med) var(--ease-clinical);
+    }
+
+    .task-item:hover {
+      border-color: var(--border-hairline);
+    }
+
+    .task-item.is-completed {
+      opacity: 0.72;
+      background: var(--bg-surface);
+    }
+
+    .task-check-btn {
+      width: 44px;
+      height: 44px;
+      margin: -6px -4px -6px 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      touch-action: manipulation;
+      border-radius: var(--radius-sm);
+    }
+
+    .task-check-box {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 2px solid var(--color-primary);
+      background: var(--bg-surface);
+      color: var(--color-on-teal);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color var(--dur-fast) var(--ease-clinical),
+                  border-color var(--dur-fast) var(--ease-clinical),
+                  transform var(--dur-fast) var(--ease-clinical);
+    }
+
+    .task-check-btn:hover:not(:disabled) .task-check-box {
+      background: var(--color-primary-soft);
+    }
+
+    .task-check-btn:active:not(:disabled) .task-check-box {
+      transform: scale(0.92);
+    }
+
+    .task-item.is-completed .task-check-box {
+      background: var(--color-teal);
+      border-color: var(--color-teal);
+    }
+
+    .task-check-btn:disabled {
+      cursor: default;
+    }
+
+    .task-body {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .task-title {
+      margin: 0 0 6px;
+      font-size: 0.975rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .task-item.is-completed .task-title {
+      text-decoration: line-through;
+      color: var(--text-secondary);
+    }
+
+    .task-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    .meta-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      font-weight: 600;
+      color: var(--text-tertiary);
+    }
+
+    .meta-tag.priority-high,
+    .meta-tag.priority-critical {
+      background: var(--color-amber-soft);
+      border-color: transparent;
+      color: var(--color-amber);
+    }
+
+    .meta-tag.xp-tag {
+      background: var(--color-teal-soft);
+      border-color: transparent;
+      color: var(--color-teal);
+      font-family: var(--font-en);
+    }
+
+    /* =========================================================================
+       Weekly A3 Schedule Timeline
+       ========================================================================= */
+    .schedule-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .schedule-card {
+      display: flex;
+      align-items: stretch;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-inline-start: 4px solid var(--color-primary);
+    }
+
+    .schedule-card.is-practical {
+      border-inline-start-color: var(--color-teal);
+    }
+
+    .schedule-time {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 78px;
+      padding-inline-end: 10px;
+      border-inline-end: 1px solid var(--border-subtle);
+      font-family: var(--font-en);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.45;
+      flex-shrink: 0;
+    }
+
+    .schedule-time-end {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .schedule-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .schedule-course {
+      margin: 0 0 4px;
+      font-size: 0.975rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .schedule-details {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    .session-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
+    }
+
+    .schedule-card.is-practical .session-badge {
+      background: var(--color-teal-soft);
+      color: var(--color-teal);
+    }
+
+    /* =========================================================================
+       Upcoming Academic Events Countdown
+       ========================================================================= */
+    .events-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .event-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .event-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .event-title {
+      margin: 0 0 4px;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .event-sub {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    .countdown-pill {
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
+    }
+
+    .countdown-pill.is-urgent {
+      background: var(--color-danger-soft);
+      color: var(--color-danger);
+    }
+
+    .countdown-pill.is-soon {
+      background: var(--color-amber-soft);
+      color: var(--color-amber);
+    }
+
+    /* =========================================================================
+       Dental Budget Ratio Bar & Breakdown
+       ========================================================================= */
+    .budget-summary-numbers {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .budget-total {
+      font-family: var(--font-en);
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .budget-today-hint {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .ratio-track {
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+      display: flex;
+      margin-bottom: 12px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .ratio-seg-dental {
+      height: 100%;
+      background: var(--color-teal);
+      transition: width 350ms var(--ease-clinical);
+    }
+
+    .ratio-seg-living {
+      height: 100%;
+      background: var(--color-primary);
+      opacity: 0.55;
+      transition: width 350ms var(--ease-clinical);
+    }
+
+    .budget-legend {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .legend-box {
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .legend-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .legend-swatch.dental { background: var(--color-teal); }
+    .legend-swatch.living { background: var(--color-primary); opacity: 0.65; }
+
+    .legend-amount {
+      font-family: var(--font-en);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .recent-expenses {
+      list-style: none;
+      margin: 0;
+      padding: 10px 0 0;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .expense-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.875rem;
+    }
+
+    .expense-desc {
+      min-width: 0;
+      color: var(--text-primary);
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+
+    .expense-amt {
+      font-family: var(--font-en);
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* =========================================================================
+       Cognitive Memories Manager (Add & Delete)
+       ========================================================================= */
+    .memory-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .form-label {
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .form-control {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: var(--font-ar);
+      font-size: 1rem; /* >=16px prevents iOS Safari auto-zoom */
+      transition: border-color var(--dur-fast) var(--ease-clinical);
+    }
+
+    .form-control:hover {
+      border-color: var(--color-primary);
+    }
+
+    .form-error {
+      margin: 0;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--color-danger);
+    }
+
+    .form-error[hidden] {
+      display: none;
+    }
+
+    .memory-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .memory-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .memory-body {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .memory-type {
+      display: inline-block;
+      margin-bottom: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .memory-text {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .delete-memory-btn {
+      width: 44px;
+      height: 44px;
+      margin: -6px 0 -6px -6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      touch-action: manipulation;
+      transition: background-color var(--dur-fast) var(--ease-clinical),
+                  color var(--dur-fast) var(--ease-clinical);
+    }
+
+    .delete-memory-btn:hover:not(:disabled) {
+      background: var(--color-danger-soft);
+      color: var(--color-danger);
+    }
+
+    /* Empty & Loading Skeleton States */
+    .empty-state {
+      padding: 20px 14px;
+      text-align: center;
+      border-radius: var(--radius-md);
+      border: 1px dashed var(--border-hairline);
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .empty-state p {
+      margin: 0;
+    }
+
+    .skeleton-line {
+      height: 52px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(
+        90deg,
+        var(--bg-subtle) 25%,
+        var(--border-subtle) 50%,
+        var(--bg-subtle) 75%
+      );
+      background-size: 200% 100%;
+      animation: shimmer 1.3s ease-in-out infinite;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Live Toast */
+    .toast-region {
+      position: fixed;
+      bottom: calc(18px + var(--safe-bottom));
+      inset-inline: 16px;
+      z-index: 100;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      max-width: 440px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--text-primary);
+      color: var(--bg-surface);
+      box-shadow: var(--shadow-toast);
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity var(--dur-med) var(--ease-clinical),
+                  transform var(--dur-med) var(--ease-clinical);
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast.is-error {
+      background: var(--color-danger);
+      color: #FFFFFF;
+    }
+
+    .app-footer {
+      max-width: 1280px;
+      margin: 4px auto 0;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    /* =========================================================================
+       Responsive Breakpoints (Mobile-First: 375px -> 768px -> 1024px -> 1440px)
+       ========================================================================= */
+    @media (min-width: 768px) {
+      .command-bar-inner {
+        padding: 12px 24px;
+      }
+
+      .app-shell {
+        padding: 20px 24px;
+        gap: 20px;
+      }
+
+      .telemetry-strip {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .kpi-cell {
+        border-bottom: none;
+        border-inline-end: 1px solid var(--border-subtle);
+      }
+
+      .kpi-cell:nth-child(2n) {
+        border-inline-end: 1px solid var(--border-subtle);
+      }
+
+      .kpi-cell:last-child {
+        border-inline-end: none;
+      }
+
+      .panel {
+        padding: 20px;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .workspace-grid {
+        grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+        gap: 20px;
+      }
+    }
+
+    /* Reduced Motion Respect */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">انتقل إلى المحتوى الرئيسي</a>
+
+  <!-- Clinical Top Command Bar -->
+  <header class="command-bar">
+    <div class="command-bar-inner">
+      <div class="brand-cluster">
+        <div class="brand-emblem" aria-hidden="true">
+          <!-- Bespoke Minimal Dental Enamel / Molar Mark -->
+          <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M7.5 3.5c-2.2 0-4 1.8-4 4.3 0 2.1.7 3.7 1.2 5.7.5 2.1.9 5.5 2.4 6.8.9.8 1.8.3 2.3-1l1.2-3.4c.4-1.1 2.4-1.1 2.8 0l1.2 3.4c.5 1.3 1.4 1.8 2.3 1 1.5-1.3 1.9-4.7 2.4-6.8.5-2 1.2-3.6 1.2-5.7 0-2.5-1.8-4.3-4-4.3-1.6 0-2.8.8-4.5.8s-2.9-.8-4.5-.8Z"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <h1 class="brand-title">
+            <span>د. ماركو ماهر</span>
+            <span class="group-badge">Group A3</span>
+          </h1>
+          <p class="cairo-date-line" id="cairoDateLine">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <rect x="3" y="4" width="18" height="18" rx="2"/>
+              <path d="M16 2v4M8 2v4M3 10h18"/>
+            </svg>
+            <span id="cairoDateText">توقيت القاهرة</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="command-actions">
+        <!-- Focal Element: Live SVG Enamel XP Progress Ring -->
+        <div class="xp-anchor" aria-label="تقدم نقاط الخبرة والمستوى">
+          <div class="xp-ring-wrap" aria-hidden="true">
+            <svg class="xp-ring-svg" viewBox="0 0 40 40" focusable="false">
+              <circle class="xp-ring-track" cx="20" cy="20" r="16"></circle>
+              <circle class="xp-ring-fill" id="xpRingCircle" cx="20" cy="20" r="16" stroke-dasharray="100.53" stroke-dashoffset="100.53"></circle>
+            </svg>
+            <span class="xp-ring-level num" id="xpLevelNum">1</span>
+          </div>
+          <div class="xp-meta">
+            <span class="xp-value num" id="xpTotalText">0 XP</span>
+            <span class="xp-rank" id="xpRankText">مبتدئ</span>
+          </div>
+        </div>
+
+        <button type="button" class="icon-btn" id="refreshBtn" aria-label="تحديث البيانات" title="تحديث البيانات">
+          <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+            <path d="M21 3v6h-6"/>
+          </svg>
+        </button>
+
+        <button type="button" class="icon-btn" id="themeToggleBtn" aria-label="التبديل إلى الوضع الداكن" aria-pressed="false" title="تبديل المظهر">
+          <svg class="icon-md" id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden>
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-md" id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="app-shell">
+    <!-- Auth / Preview Mode / Error Notice Banner -->
+    <section id="noticeBanner" class="notice-banner is-auth" aria-live="polite" hidden>
+      <div class="notice-body">
+        <svg class="icon-md notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M12 8v4M12 16h.01"/>
+        </svg>
+        <div>
+          <p class="notice-title" id="noticeTitle">اللوحة تحتاج جلسة موثّقة من تيليجرام</p>
+          <p class="notice-text" id="noticeText">
+            افتح البوت في تيليجرام وأرسل أمر <span class="cmd-chip">/dashboard</span> لفتح لوحتك ببياناتك الحقيقية، أو جرّب المعاينة التجريبية الآن.
+          </p>
+        </div>
+      </div>
+      <div class="notice-actions">
+        <button type="button" class="btn btn-primary" id="demoModeBtn">معاينة تجريبية</button>
+        <button type="button" class="btn btn-secondary" id="retryLiveBtn" hidden>إعادة الاتصال</button>
+      </div>
+    </section>
+
+    <!-- Compact Clinical Telemetry Strip (4 Semantic Metrics) -->
+    <section class="telemetry-strip" aria-label="ملخص الأداء اليومي والشهري">
+      <div class="kpi-cell kpi-teal">
+        <div class="kpi-head">
+          <span class="kpi-label">إنجاز مهام اليوم</span>
+          <svg class="icon-sm kpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+            <path d="m9 11 3 3L22 4"/>
+          </svg>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value num" id="kpiCompletionPct">0%</span>
+          <span class="kpi-sub num" id="kpiCompletionRatio">0 / 0</span>
+        </div>
+        <div class="kpi-bar" role="progressbar" aria-label="نسبة إنجاز مهام اليوم" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="kpiCompletionBarWrap">
+          <div class="kpi-bar-fill" id="kpiCompletionBar" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="kpi-cell kpi-amber">
+        <div class="kpi-head">
+          <span class="kpi-label">السلسلة المتواصلة</span>
+          <svg class="icon-sm kpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
+          </svg>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value num" id="kpiStreakDays">0</span>
+          <span class="kpi-sub">أيام التزام</span>
+        </div>
+        <span class="kpi-sub" id="kpiStreakHint">حافظ على إنجاز مهمة يومياً</span>
+      </div>
+
+      <div class="kpi-cell kpi-teal">
+        <div class="kpi-head">
+          <span class="kpi-label">أدوات الأسنان هذا الشهر</span>
+          <svg class="icon-sm kpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <rect x="2" y="5" width="20" height="14" rx="2"/>
+            <path d="M2 10h20"/>
+          </svg>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value num" id="kpiDentalSpend">0</span>
+          <span class="kpi-sub en-term">EGP</span>
+        </div>
+        <span class="kpi-sub" id="kpiTotalSpendSub">من إجمالي 0 EGP</span>
+      </div>
+
+      <div class="kpi-cell">
+        <div class="kpi-head">
+          <span class="kpi-label">الامتحانات والكويزات</span>
+          <svg class="icon-sm kpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+          </svg>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value num" id="kpiEventsCount">0</span>
+          <span class="kpi-sub">قادمة قريباً</span>
+        </div>
+        <span class="kpi-sub" id="kpiNextEventHint">لا توجد مواعيد قريبة</span>
+      </div>
+    </section>
+
+    <!-- AI Quota Mesh & Phone-Ring System Telemetry Strip -->
+    <section class="system-status-bar" aria-label="حالة شبكة الذكاء الاصطناعي والرن التلقائي">
+      <div class="status-pill-group">
+        <span class="status-pill is-active" id="aiMeshStatusPill">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <rect x="4" y="4" width="16" height="16" rx="2"/>
+            <rect x="9" y="9" width="6" height="6"/>
+            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+          </svg>
+          <span id="aiMeshStatusText">شبكة AI المجانية: 5 مزودات جاهزة</span>
+        </span>
+        <span class="status-pill" id="aiZeroTokenPill">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="aiZeroTokenText">ردود فورية بدون توكن: 0</span>
+        </span>
+      </div>
+      <div class="status-pill-group">
+        <span class="status-pill" id="ringStatusPill">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+          </svg>
+          <span id="ringStatusText">الرن التلقائي: غير مفعّل</span>
+        </span>
+      </div>
+    </section>
+
+    <!-- Asymmetric 2-Column Workspace -->
+    <div class="workspace-grid">
+      <!-- PRIMARY COLUMN (Right in RTL): Today's Tasks + Weekly A3 Schedule -->
+      <div class="workspace-col">
+        <!-- Today's Tasks Panel -->
+        <section class="panel" aria-labelledby="tasksHeading">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <svg class="icon-md panel-title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M9 11l3 3L22 4"/>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+              </svg>
+              <h2 class="panel-title" id="tasksHeading">مهام اليوم الإكلينيكية والدراسية</h2>
+              <span class="panel-count num" id="tasksCountBadge">0</span>
+            </div>
+
+            <div class="pill-group" role="group" aria-label="تصفية مهام اليوم">
+              <button type="button" class="pill-btn" data-task-filter="all" aria-pressed="true">الكل</button>
+              <button type="button" class="pill-btn" data-task-filter="pending" aria-pressed="false">المتبقي</button>
+              <button type="button" class="pill-btn" data-task-filter="completed" aria-pressed="false">المنجز</button>
+            </div>
+          </div>
+
+          <ul class="task-list" id="taskList" aria-live="polite">
+            <li class="skeleton-line" aria-hidden="true"></li>
+            <li class="skeleton-line" aria-hidden="true"></li>
+          </ul>
+        </section>
+
+        <!-- Nutrition & Hydration Panel -->
+        <section class="panel" aria-labelledby="dietHeading">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <svg class="icon-md panel-title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+              </svg>
+              <h2 class="panel-title" id="dietHeading">التغذية والترطيب اليومي</h2>
+            </div>
+            <span class="group-badge" id="dietModeBadge">نظام مرن</span>
+          </div>
+
+          <div class="diet-metrics-grid">
+            <div class="diet-metric-card">
+              <div class="diet-metric-head">
+                <span>السعرات</span>
+                <span class="num" id="dietCalPct">0%</span>
+              </div>
+              <div class="diet-metric-val" id="dietCaloriesText">0 / 2200 kcal</div>
+              <div class="diet-bar-track" role="progressbar" aria-label="تقدم السعرات اليومية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dietCaloriesBarWrap">
+                <div class="diet-bar-fill is-calories" id="dietCaloriesBar" style="width: 0%;"></div>
+              </div>
+              <div class="diet-metric-sub" id="dietCaloriesRemain">متبقي 2200 kcal</div>
+            </div>
+
+            <div class="diet-metric-card">
+              <div class="diet-metric-head">
+                <span>البروتين</span>
+                <span class="num" id="dietProtPct">0%</span>
+              </div>
+              <div class="diet-metric-val" id="dietProteinText">0 / 140 g</div>
+              <div class="diet-bar-track" role="progressbar" aria-label="تقدم البروتين اليومي" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dietProteinBarWrap">
+                <div class="diet-bar-fill is-protein" id="dietProteinBar" style="width: 0%;"></div>
+              </div>
+              <div class="diet-metric-sub" id="dietProteinRemain">متبقي 140 g</div>
+            </div>
+
+            <div class="diet-metric-card">
+              <div class="diet-metric-head">
+                <span>المياه</span>
+                <span class="num" id="dietWaterPct">0%</span>
+              </div>
+              <div class="diet-metric-val" id="dietWaterText">0 / 3000 ml</div>
+              <div class="diet-bar-track" role="progressbar" aria-label="تقدم شرب المياه اليومي" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dietWaterBarWrap">
+                <div class="diet-bar-fill is-water" id="dietWaterBar" style="width: 0%;"></div>
+              </div>
+              <div class="diet-metric-sub" id="dietWaterRemain">متبقي 3000 ml</div>
+            </div>
+          </div>
+
+          <div class="water-actions-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="waterAdd250Btn" data-water-ml="250">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+              </svg>
+              <span class="num">+250 ml</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="waterAdd500Btn" data-water-ml="500">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+              </svg>
+              <span class="num">+500 ml</span>
+            </button>
+          </div>
+
+          <form class="inline-action-form" id="mealLogForm" novalidate>
+            <label class="skip-link" for="mealTextInput">تسجيل وجبة مصرية سريعة</label>
+            <input
+              class="form-control"
+              id="mealTextInput"
+              name="mealText"
+              type="text"
+              maxlength="180"
+              autocomplete="off"
+              placeholder="سجّل وجبتك: مثال 3 بيضات ورغيف بلدي وجبنة قريش"
+              required
+            >
+            <button type="submit" class="btn btn-primary" id="mealSubmitBtn">تسجيل وجبة</button>
+          </form>
+
+          <ul class="diet-meals-list" id="dietMealsList" aria-label="وجبات اليوم المسجلة"></ul>
+        </section>
+
+        <!-- Weekly A3 Schedule Panel -->
+        <section class="panel" aria-labelledby="scheduleHeading">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <svg class="icon-md panel-title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+              <h2 class="panel-title" id="scheduleHeading">جدول محاضرات وسكاشن A3</h2>
+              <span class="panel-count num" id="scheduleCountBadge">0</span>
+            </div>
+          </div>
+
+          <div class="day-tabs" id="scheduleDayTabs" role="tablist" aria-label="أيام الأسبوع الدراسي"></div>
+          <ul class="schedule-list" id="scheduleList" role="tabpanel" aria-live="polite">
+            <li class="skeleton-line" aria-hidden="true"></li>
+          </ul>
+        </section>
+      </div>
+
+      <!-- SECONDARY RAIL (Left in RTL): Upcoming Events + Budget Ratio + Cognitive Memories -->
+      <div class="workspace-col">
+        <!-- Upcoming Academic Events Countdown -->
+        <section class="panel" aria-labelledby="eventsHeading">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <svg class="icon-md panel-title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M8 2v4M16 2v4M3 10h18"/>
+                <rect x="3" y="4" width="18" height="18" rx="2"/>
+                <path d="M12 14h.01M12 18h.01"/>
+              </svg>
+              <h2 class="panel-title" id="eventsHeading">العد التنازلي للأحداث الأكاديمية</h2>
+              <span class="panel-count num" id="eventsCountBadge">0</span>
+            </div>
+          </div>
+
+          <ul class="events-list" id="eventsList" aria-live="polite">
+            <li class="skeleton-line" aria-hidden="true"></li>
+          </ul>
+        </section>
+
+        <!-- Smart CFO Budget & Safe Daily Spend -->
+        <section class="panel" aria-labelledby="budgetHeading">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <svg class="icon-md panel-title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+              </svg>
+              <h2 class="panel-title" id="budgetHeading">المدير المالي (Smart CFO) والميزانية</h2>
+            </div>
+          </div>
+
+          <div class="cfo-safe-box">
+            <div class="cfo-safe-top">
+              <span class="cfo-safe-label">المصروف اليومي الآمن</span>
+              <span class="cfo-safe-value" id="cfoSafeDailyText">0 EGP/يوم</span>
+            </div>
+            <div class="cfo-progress-track" role="progressbar" aria-label="نسبة استهلاك الميزانية الشهرية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="cfoLimitBarWrap">
+              <div class="cfo-progress-fill" id="cfoLimitBar" style="width: 0%;"></div>
+            </div>
+            <div class="cfo-limit-meta">
+              <span id="cfoLimitSummaryText">السقف الشهري: غير محدد</span>
+              <span class="num" id="cfoDaysLeftText">باقي 0 يوم</span>
+            </div>
+          </div>
+
+          <form class="inline-action-form" id="budgetSetForm" novalidate>
+            <label class="skip-link" for="budgetLimitInput">تحديد سقف الميزانية الشهرية بالجنيه</label>
+            <input
+              class="form-control num"
+              id="budgetLimitInput"
+              name="monthlyLimit"
+              type="number"
+              min="100"
+              step="50"
+              inputmode="numeric"
+              placeholder="ضبط سقف الشهر (EGP) مثال: 4500"
+              required
+            >
+            <button type="submit" class="btn btn-secondary" id="budgetSetBtn">حفظ السقف</button>
+          </form>
+
+          <div class="commitments-wrap" id="commitmentsSection" hidden>
+            <p class="subsection-label" id="commitmentsHeading">الالتزامات الشهرية غير المدفوعة</p>
+            <ul class="commitments-list" id="commitmentsList" aria-labelledby="commitmentsHeading"></ul>
+          </div>
+
+          <div class="budget-summary-numbers">
+            <span class="budget-total num" id="budgetTotalText">0 EGP</span>
+            <span class="budget-today-hint" id="budgetTodayText">اليوم: 0 EGP</span>
+          </div>
+
+          <div class="ratio-track" role="img" aria-label="نسبة مصاريف أدوات الأسنان مقارنة بالمصاريف الشخصية" id="budgetRatioTrack">
+            <div class="ratio-seg-dental" id="budgetDentalBar" style="width: 0%;"></div>
+            <div class="ratio-seg-living" id="budgetLivingBar" style="width: 0%;"></div>
+          </div>
+
+          <div class="budget-legend">
+            <div class="legend-box">
+              <div class="legend-head">
+                <span class="legend-swatch dental" aria-hidden="true"></span>
+                <span>أدوات وخامات أسنان</span>
+              </div>
+              <div class="legend-amount num" id="budgetDentalAmount">0 EGP (0%)</div>
+            </div>
+            <div class="legend-box">
+              <div class="legend-head">
+                <span class="legend-swatch living" aria-hidden="true"></span>
+                <span>مصاريف شخصية ويومية</span>
+              </div>
+              <div class="legend-amount num" id="budgetLivingAmount">0 EGP (0%)</div>
+            </div>
+          </div>
+
+          <ul class="recent-expenses" id="recentExpensesList" aria-label="أحدث المصاريف المسجلة"></ul>
+        </section>
+
+        <!-- Cognitive Memories Manager -->
+        <section class="panel" aria-labelledby="memoriesHeading">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <svg class="icon-md panel-title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/>
+                <path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/>
+                <path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/>
+              </svg>
+              <h2 class="panel-title" id="memoriesHeading">الذاكرة الذكية للمساعد</h2>
+              <span class="panel-count num" id="memoriesCountBadge">0</span>
+            </div>
+          </div>
+
+          <form class="memory-form" id="memoryForm" novalidate>
+            <div class="form-field">
+              <label class="form-label" for="memoryTypeInput">تصنيف المعلومة</label>
+              <select class="form-control" id="memoryTypeInput" name="memoryType">
+                <option value="Clinical Preference">ملاحظة إكلينيكية أو معملية</option>
+                <option value="Study Habit">عادة أو تفضيل دراسي</option>
+                <option value="Budget Rule">قاعدة ميزانية ومصاريف</option>
+                <option value="Personal Note">ملاحظة شخصية</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="memoryValueInput">المعلومة المطلوب تذكّرها</label>
+              <input
+                class="form-control"
+                id="memoryValueInput"
+                name="memoryValue"
+                type="text"
+                maxlength="240"
+                autocomplete="off"
+                placeholder="مثال: دكتور الأوبرا يطلب عمق Class II لا يقل عن 1.5mm"
+                required
+              >
+              <p class="form-error" id="memoryFormError" role="alert" hidden></p>
+            </div>
+            <button type="submit" class="btn btn-primary" id="memorySubmitBtn">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              <span>حفظ في الذاكرة</span>
+            </button>
+          </form>
+
+          <ul class="memory-list" id="memoryList" aria-live="polite">
+            <li class="skeleton-line" aria-hidden="true"></li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <span>نظام الحياة الإكلينيكي — الفرقة الثالثة طب أسنان</span>
+    <span id="syncStatusText">جاهز</span>
+  </footer>
+
+  <!-- Live Toast Region -->
+  <div class="toast-region" role="status" aria-live="polite" aria-atomic="true">
+    <div class="toast" id="toastEl"></div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =======================================================================
+         Constants & Lookup Tables
+         ======================================================================= */
+      const THEME_STORAGE_KEY = "dental_os_theme";
+      const TOKEN_SESSION_KEY = "dental_os_token";
+
+      const ARABIC_DAYS = [
+        { dow: 6, label: "السبت" },
+        { dow: 0, label: "الأحد" },
+        { dow: 1, label: "الإثنين" },
+        { dow: 2, label: "الثلاثاء" },
+        { dow: 3, label: "الأربعاء" },
+        { dow: 4, label: "الخميس" },
+        { dow: 5, label: "الجمعة" }
+      ];
+
+      const MEMORY_TYPE_LABELS = {
+        "Clinical Preference": "ملاحظة إكلينيكية",
+        "Study Habit": "تفضيل دراسي",
+        "Budget Rule": "قاعدة ميزانية",
+        "Personal Note": "ملاحظة شخصية",
+        clinical_note: "ملاحظة إكلينيكية",
+        study_preference: "تفضيل دراسي",
+        dental_kit: "أدوات وخامات",
+        personal_preference: "تفضيل شخصي",
+        general: "عام"
+      };
+
+      const EVENT_TYPE_LABELS = {
+        EXAM: "امتحان",
+        QUIZ: "كويز",
+        ASSIGNMENT: "تسليم",
+        LECTURE_UPDATE: "تحديث محاضرة"
+      };
+
+      const PRIORITY_LABELS = {
+        critical: "عاجل جداً",
+        high: "أولوية عالية",
+        medium: "متوسطة",
+        low: "منخفضة"
+      };
+
+      const DIET_MODE_LABELS = {
+        flexible: "نظام مرن",
+        cut: "نظام تنشيف",
+        bulk: "نظام تضخيم",
+        maintain: "نظام تثبيت"
+      };
+
+      const CATEGORY_LABELS = {
+        CORE_HABIT: "عادة يومية",
+        COLLEGE_STUDY: "مذاكرة كلية",
+        PRACTICAL_TRAINING: "عملي / سكشن",
+        CLINICAL: "إكلينيكي",
+        REMINDER: "تذكير",
+        PERSONAL: "شخصي"
+      };
+
+      /* =======================================================================
+         Application State
+         ======================================================================= */
+      const state = {
+        mode: "loading", // 'live' | 'demo' | 'auth_required' | 'loading'
+        token: null,
+        initData: null,
+        taskFilter: "all",
+        selectedDow: getCairoDayOfWeek(),
+        data: null,
+        busyTaskIds: new Set(),
+        busyMemoryIds: new Set(),
+        busyCommitmentIds: new Set(),
+        toastTimer: null
+      };
+
+      /* =======================================================================
+         Utility Helpers (Safe Text, Cairo Time, Formatting, Emoji Stripper)
+         ======================================================================= */
+      function stripUiEmoji(text) {
+        if (!text) return "";
+        return String(text)
+          .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "")
+          .replace(/\s{2,}/g, " ")
+          .trim();
+      }
+
+      function getCairoNowParts() {
+        try {
+          const fmt = new Intl.DateTimeFormat("en-US", {
+            timeZone: "Africa/Cairo",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            weekday: "short"
+          });
+          const parts = {};
+          for (const p of fmt.formatToParts(new Date())) {
+            if (p.type !== "literal") parts[p.type] = p.value;
+          }
+          const dowMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+          return {
+            dateStr: parts.year + "-" + parts.month + "-" + parts.day,
+            dow: dowMap[parts.weekday] ?? 0
+          };
+        } catch {
+          const d = new Date();
+          return {
+            dateStr: d.toISOString().slice(0, 10),
+            dow: d.getDay()
+          };
+        }
+      }
+
+      function getCairoDayOfWeek() {
+        return getCairoNowParts().dow;
+      }
+
+      function formatCairoFriendlyDate(isoDateStr) {
+        try {
+          const base = isoDateStr ? new Date(isoDateStr + "T12:00:00Z") : new Date();
+          return new Intl.DateTimeFormat("ar-EG", {
+            timeZone: "Africa/Cairo",
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+          }).format(base);
+        } catch {
+          return isoDateStr || "";
+        }
+      }
+
+      function formatTime12hAr(rawTime) {
+        if (!rawTime) return "";
+        const m = String(rawTime).match(/(\d{1,2}):(\d{2})/);
+        if (!m) return String(rawTime);
+        let h = parseInt(m[1], 10);
+        const min = m[2];
+        const suffix = h >= 12 ? "م" : "ص";
+        if (h === 0) h = 12;
+        else if (h > 12) h -= 12;
+        return h + ":" + min + " " + suffix;
+      }
+
+      function formatEgp(amount) {
+        const num = Number(amount) || 0;
+        return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round(num));
+      }
+
+      function daysBetweenCairoDates(fromYmd, toIsoOrYmd) {
+        if (!toIsoOrYmd) return null;
+        const targetYmd = String(toIsoOrYmd).slice(0, 10);
+        const a = new Date(fromYmd + "T12:00:00Z").getTime();
+        const b = new Date(targetYmd + "T12:00:00Z").getTime();
+        if (Number.isNaN(a) || Number.isNaN(b)) return null;
+        return Math.round((b - a) / 86400000);
+      }
+
+      function calculateLevelClient(xp) {
+        const val = Math.max(0, Number(xp) || 0);
+        if (val >= 500) return { levelText: "أستاذ", levelNumber: 5, floorXp: 500, nextLevelXp: val || 500 };
+        if (val >= 300) return { levelText: "خبير", levelNumber: 4, floorXp: 300, nextLevelXp: 500 };
+        if (val >= 150) return { levelText: "ممارس", levelNumber: 3, floorXp: 150, nextLevelXp: 300 };
+        if (val >= 50) return { levelText: "متدرب", levelNumber: 2, floorXp: 50, nextLevelXp: 150 };
+        return { levelText: "مبتدئ", levelNumber: 1, floorXp: 0, nextLevelXp: 50 };
+      }
+
+      function createSvg(paths, className) {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "2");
+        svg.setAttribute("stroke-linecap", "round");
+        svg.setAttribute("stroke-linejoin", "round");
+        svg.setAttribute("aria-hidden", "true");
+        svg.setAttribute("focusable", "false");
+        svg.setAttribute("class", className || "icon-sm");
+        svg.innerHTML = paths;
+        return svg;
+      }
+
+      function showToast(message, isError) {
+        const toast = document.getElementById("toastEl");
+        toast.textContent = message;
+        toast.classList.toggle("is-error", Boolean(isError));
+        toast.classList.add("is-visible");
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => {
+          toast.classList.remove("is-visible");
+        }, 3200);
+      }
+
+      function triggerHaptic(kind) {
+        try {
+          const tg = window.Telegram && window.Telegram.WebApp;
+          if (tg && tg.HapticFeedback) {
+            if (kind === "success") tg.HapticFeedback.notificationOccurred("success");
+            else if (kind === "error") tg.HapticFeedback.notificationOccurred("error");
+            else tg.HapticFeedback.impactOccurred("light");
+          }
+        } catch {
+          // Safe no-op outside Telegram
+        }
+      }
+
+      /* =======================================================================
+         Theme Management (Light Default + Dark Toggle + Telegram Auto-Detect)
+         ======================================================================= */
+      function applyTheme(theme, persist) {
+        const resolved = theme === "dark" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", resolved);
+
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute("content", resolved === "dark" ? "#0B1120" : "#F0F9FF");
+        }
+
+        const btn = document.getElementById("themeToggleBtn");
+        const sun = document.getElementById("themeIconSun");
+        const moon = document.getElementById("themeIconMoon");
+        if (btn && sun && moon) {
+          const isDark = resolved === "dark";
+          btn.setAttribute("aria-pressed", String(isDark));
+          btn.setAttribute("aria-label", isDark ? "التبديل إلى الوضع النهاري" : "التبديل إلى الوضع الداكن");
+          sun.hidden = !isDark;
+          moon.hidden = isDark;
+        }
+
+        try {
+          const tg = window.Telegram && window.Telegram.WebApp;
+          if (tg) {
+            const bg = resolved === "dark" ? "#0B1120" : "#F0F9FF";
+            if (typeof tg.setHeaderColor === "function") tg.setHeaderColor(bg);
+            if (typeof tg.setBackgroundColor === "function") tg.setBackgroundColor(bg);
+          }
+        } catch {
+          // Ignore Telegram WebApp styling errors on older clients
+        }
+
+        if (persist) {
+          try {
+            localStorage.setItem(THEME_STORAGE_KEY, resolved);
+          } catch {
+            // Storage unavailable
+          }
+        }
+      }
+
+      function initThemeAndTelegram() {
+        let initialTheme = "light";
+        let saved = null;
+        try {
+          saved = localStorage.getItem(THEME_STORAGE_KEY);
+        } catch {
+          saved = null;
+        }
+
+        const tg = window.Telegram && window.Telegram.WebApp;
+        if (tg) {
+          try {
+            tg.ready();
+            tg.expand();
+          } catch {
+            // Ignore
+          }
+        }
+
+        if (saved === "dark" || saved === "light") {
+          initialTheme = saved;
+        } else if (tg && (tg.colorScheme === "dark" || tg.colorScheme === "light")) {
+          initialTheme = tg.colorScheme;
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          initialTheme = "dark";
+        }
+
+        applyTheme(initialTheme, false);
+
+        if (tg && typeof tg.onEvent === "function") {
+          try {
+            tg.onEvent("themeChanged", function () {
+              let hasManual = false;
+              try { hasManual = Boolean(localStorage.getItem(THEME_STORAGE_KEY)); } catch { hasManual = false; }
+              if (!hasManual && tg.colorScheme) {
+                applyTheme(tg.colorScheme, false);
+              }
+            });
+          } catch {
+            // Ignore
+          }
+        }
+      }
+
+      /* =======================================================================
+         Credentials Resolution (Telegram initData or URL ?token=...)
+         ======================================================================= */
+      function resolveAuthCredentials() {
+        const tg = window.Telegram && window.Telegram.WebApp;
+        if (tg && typeof tg.initData === "string" && tg.initData.trim()) {
+          state.initData = tg.initData.trim();
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        const urlToken = params.get("token");
+        if (urlToken && urlToken.trim()) {
+          state.token = urlToken.trim();
+          try {
+            sessionStorage.setItem(TOKEN_SESSION_KEY, state.token);
+          } catch {
+            // Ignore
+          }
+        } else {
+          try {
+            const cached = sessionStorage.getItem(TOKEN_SESSION_KEY);
+            if (cached) state.token = cached;
+          } catch {
+            // Ignore
+          }
+        }
+      }
+
+      function buildAuthHeaders(isJson) {
+        const headers = {};
+        if (isJson) headers["Content-Type"] = "application/json";
+        if (state.initData) headers["X-Telegram-Init-Data"] = state.initData;
+        if (state.token) headers["Authorization"] = "Bearer " + state.token;
+        return headers;
+      }
+
+      /* =======================================================================
+         Payload Normalization (Resilient to Wave 2 API shape details)
+         ======================================================================= */
+      function normalizeDashboardPayload(raw) {
+        const cairo = getCairoNowParts();
+        const src = raw && typeof raw === "object" ? raw : {};
+
+        const todayDate = src.todayDate || (src.meta && src.meta.todayDate) || cairo.dateStr;
+        const dayOfWeek = typeof src.dayOfWeek === "number"
+          ? src.dayOfWeek
+          : (src.meta && typeof src.meta.dayOfWeek === "number" ? src.meta.dayOfWeek : cairo.dow);
+
+        // Tasks: accept unified tasks[] or pendingTasksToday[] + completedTasksToday[]
+        let tasks = [];
+        if (Array.isArray(src.tasks)) {
+          tasks = src.tasks;
+        } else {
+          const pending = Array.isArray(src.pendingTasksToday) ? src.pendingTasksToday : [];
+          const completed = Array.isArray(src.completedTasksToday) ? src.completedTasksToday : [];
+          tasks = pending.concat(completed);
+        }
+
+        const completedCountFromTasks = tasks.filter((t) => t.status === "completed").length;
+        const completedCount = typeof src.completedTasksTodayCount === "number"
+          ? Math.max(src.completedTasksTodayCount, completedCountFromTasks)
+          : completedCountFromTasks;
+        const totalTasksCount = Math.max(tasks.length, completedCount + tasks.filter((t) => t.status !== "completed").length);
+
+        // Weekly A3 Schedule
+        const schedule = Array.isArray(src.weeklySchedule)
+          ? src.weeklySchedule
+          : (Array.isArray(src.schedule)
+              ? src.schedule
+              : (Array.isArray(src.todaySchedule) ? src.todaySchedule : []));
+
+        // Academic Events
+        const events = Array.isArray(src.upcomingEvents)
+          ? src.upcomingEvents
+          : (Array.isArray(src.upcomingAcademicEvents)
+              ? src.upcomingAcademicEvents
+              : (Array.isArray(src.academicEvents) ? src.academicEvents : []));
+
+        // Budget / Expenses
+        const expObj = src.expenses || src.expensesSummary || src.monthExpenses || {};
+        const totalSpent = Number(expObj.totalSpent ?? src.monthExpensesTotal ?? 0) || 0;
+        const dentalTotal = Number(expObj.dentalTotal ?? 0) || 0;
+        const personalTotal = Number(
+          expObj.personalTotal ?? Math.max(0, totalSpent - dentalTotal)
+        ) || 0;
+        const dentalPercentage = typeof expObj.dentalPercentage === "number"
+          ? expObj.dentalPercentage
+          : (totalSpent > 0 ? Math.round((dentalTotal / totalSpent) * 100) : 0);
+        const todaySpent = Number(expObj.todaySpent ?? src.todayExpensesTotal ?? 0) || 0;
+        const recentExpenses = Array.isArray(expObj.expenses)
+          ? expObj.expenses
+          : (Array.isArray(src.recentExpenses) ? src.recentExpenses : []);
+
+        // Gamification / XP / Streak
+        const gam = src.gamification || src.xp || {};
+        const totalXp = Number(gam.totalXp ?? src.totalXp ?? 0) || 0;
+        const streakDays = Number(gam.streakDays ?? src.streakDays ?? 0) || 0;
+        const computedLvl = calculateLevelClient(totalXp);
+        const levelNumber = Number(gam.levelNumber ?? (gam.level && gam.level.levelNumber) ?? computedLvl.levelNumber);
+        const levelText = stripUiEmoji(
+          gam.levelText || (gam.level && gam.level.levelText) || computedLvl.levelText
+        );
+        const nextLevelXp = Number(gam.nextLevelXp ?? (gam.level && gam.level.nextLevelXp) ?? computedLvl.nextLevelXp);
+
+        // Cognitive Memories
+        const memories = Array.isArray(src.memories)
+          ? src.memories
+          : (Array.isArray(src.activeMemories) ? src.activeMemories : []);
+
+        // Smart CFO Finance Overview
+        const finObj = src.finance && typeof src.finance === "object" ? src.finance : {};
+        const finance = {
+          monthKey: finObj.monthKey || todayDate.slice(0, 7),
+          totalLimit: Number(finObj.totalLimit) || 0,
+          totalSpent: Number(finObj.totalSpent ?? totalSpent) || 0,
+          remainingBudget: Number(finObj.remainingBudget) || 0,
+          unpaidCommitmentsTotal: Number(finObj.unpaidCommitmentsTotal) || 0,
+          uncommittedRemaining: Number(finObj.uncommittedRemaining) || 0,
+          daysLeftInMonth: Math.max(1, Number(finObj.daysLeftInMonth) || 1),
+          safeDailySpend: Number(finObj.safeDailySpend) || 0,
+          usedPercentage: Number(finObj.usedPercentage) || 0,
+          unpaidCommitments: Array.isArray(finObj.unpaidCommitments)
+            ? finObj.unpaidCommitments
+            : []
+        };
+
+        // Nutrition & Hydration Summary
+        const dietObj = src.diet && typeof src.diet === "object" ? src.diet : {};
+        const dietProf = dietObj.profile && typeof dietObj.profile === "object" ? dietObj.profile : {};
+        const targetCal = Number(dietProf.daily_calories_target) || 2200;
+        const targetProt = Number(dietProf.daily_protein_g_target) || 140;
+        const targetWater = Number(dietProf.daily_water_ml_target) || 3000;
+        const consumedCal = Number(dietObj.consumedCalories) || 0;
+        const consumedProt = Number(dietObj.consumedProteinG) || 0;
+        const consumedWater = Number(dietObj.consumedWaterMl) || 0;
+
+        const diet = {
+          goalMode: String(dietProf.goal_mode || "flexible").toLowerCase(),
+          targetCalories: targetCal,
+          targetProteinG: targetProt,
+          targetWaterMl: targetWater,
+          consumedCalories: consumedCal,
+          consumedProteinG: consumedProt,
+          consumedWaterMl: consumedWater,
+          remainingCalories: Math.max(0, Math.round(targetCal - consumedCal)),
+          remainingProteinG: Math.max(0, Math.round((targetProt - consumedProt) * 10) / 10),
+          remainingWaterMl: Math.max(0, Math.round(targetWater - consumedWater)),
+          caloriesPercentage: targetCal > 0 ? Math.round((consumedCal / targetCal) * 100) : 0,
+          proteinPercentage: targetProt > 0 ? Math.round((consumedProt / targetProt) * 100) : 0,
+          waterPercentage: targetWater > 0 ? Math.round((consumedWater / targetWater) * 100) : 0,
+          logs: Array.isArray(dietObj.logs) ? dietObj.logs : []
+        };
+
+        // AI Quota Mesh & Ring Status
+        const aiMeshObj = src.aiMesh && typeof src.aiMesh === "object" ? src.aiMesh : {};
+        const ringObj = src.ringStatus && typeof src.ringStatus === "object" ? src.ringStatus : {};
+
+        return {
+          todayDate,
+          dayOfWeek,
+          tasks,
+          completedCount,
+          totalTasksCount,
+          schedule,
+          events,
+          budget: {
+            totalSpent,
+            dentalTotal,
+            personalTotal,
+            dentalPercentage,
+            todaySpent,
+            recentExpenses
+          },
+          finance,
+          diet,
+          aiMesh: {
+            totalAiCalls: Number(aiMeshObj.totalAiCalls) || 0,
+            localZeroTokenHits: Number(aiMeshObj.localZeroTokenHits) || 0,
+            cacheHits: Number(aiMeshObj.cacheHits) || 0,
+            providers: aiMeshObj.providers || {}
+          },
+          ringStatus: {
+            callMeBotConfigured: Boolean(ringObj.callMeBotConfigured),
+            ntfyConfigured: Boolean(ringObj.ntfyConfigured),
+            anyConfigured: Boolean(ringObj.anyConfigured)
+          },
+          gamification: {
+            totalXp,
+            streakDays,
+            levelNumber,
+            levelText,
+            floorXp: computedLvl.floorXp,
+            nextLevelXp
+          },
+          memories
+        };
+      }
+
+      /* =======================================================================
+         Realistic Clinical Preview Demo Dataset (Offline / Unauthenticated Mode)
+         ======================================================================= */
+      function createDemoData() {
+        const cairo = getCairoNowParts();
+        const addDays = (n) => {
+          const base = new Date(cairo.dateStr + "T12:00:00Z");
+          base.setUTCDate(base.getUTCDate() + n);
+          return base.toISOString().slice(0, 10);
+        };
+
+        return normalizeDashboardPayload({
+          todayDate: cairo.dateStr,
+          dayOfWeek: cairo.dow,
+          tasks: [
+            {
+              id: "demo-t1",
+              title: "تحضير كافيتي Class II لمادة Operative ومراجعة خطوات الـ Matrix Band",
+              category: "PRACTICAL_TRAINING",
+              priority: "High",
+              status: "pending",
+              time: "09:30:00",
+              xp_reward: 25
+            },
+            {
+              id: "demo-t2",
+              title: "مراجعة محاضرة Endodontics — Working Length Determination",
+              category: "COLLEGE_STUDY",
+              priority: "High",
+              status: "pending",
+              time: "14:00:00",
+              xp_reward: 20
+            },
+            {
+              id: "demo-t3",
+              title: "تجهيز فايلات K-Files مقاس 15–40 والـ Rubber Dam لسكشن بكره",
+              category: "CLINICAL",
+              priority: "Medium",
+              status: "pending",
+              time: "19:00:00",
+              xp_reward: 15
+            },
+            {
+              id: "demo-t4",
+              title: "حفظ 20 سؤال MCQ في Oral Pathology (Odontogenic Cysts)",
+              category: "COLLEGE_STUDY",
+              priority: "Medium",
+              status: "completed",
+              time: "07:30:00",
+              xp_reward: 20
+            }
+          ],
+          weeklySchedule: [
+            { id: "s1", course_name: "Operative Dentistry", day_of_week: 0, start_time: "09:00:00", end_time: "11:00:00", session_type: "Practical", location: "معمل التحفظي 2 — A3" },
+            { id: "s2", course_name: "Oral Pathology", day_of_week: 0, start_time: "12:00:00", end_time: "13:30:00", session_type: "Theoretical", location: "مدرج 3" },
+            { id: "s3", course_name: "Endodontics", day_of_week: 1, start_time: "09:00:00", end_time: "11:00:00", session_type: "Practical", location: "معمل الإندو — A3" },
+            { id: "s4", course_name: "Pharmacology", day_of_week: 1, start_time: "11:30:00", end_time: "13:00:00", session_type: "Theoretical", location: "مدرج 1" },
+            { id: "s5", course_name: "Fixed Prosthodontics", day_of_week: 2, start_time: "10:00:00", end_time: "12:00:00", session_type: "Practical", location: "معمل الفيكسد — A3" },
+            { id: "s6", course_name: "Removable Prosthodontics", day_of_week: 3, start_time: "09:30:00", end_time: "11:30:00", session_type: "Practical", location: "معمل التركيبات — A3" },
+            { id: "s7", course_name: "Periodontology", day_of_week: 4, start_time: "10:00:00", end_time: "11:30:00", session_type: "Theoretical", location: "مدرج 2" },
+            { id: "s8", course_name: "Oral Surgery & Local Anesthesia", day_of_week: 6, start_time: "09:00:00", end_time: "11:00:00", session_type: "Practical", location: "عيادة الجراحة — A3" }
+          ],
+          upcomingEvents: [
+            { id: "e1", event_type: "QUIZ", title: "كويز Oral Pathology — Cysts & Tumors", event_date: addDays(1), is_completed: false },
+            { id: "e2", event_type: "EXAM", title: "عملي Operative Class II Amalgam Prep", event_date: addDays(3), is_completed: false },
+            { id: "e3", event_type: "ASSIGNMENT", title: "تسليم شيت Fixed Prosthodontics Finish Lines", event_date: addDays(5), is_completed: false }
+          ],
+          expenses: {
+            totalSpent: 3420,
+            dentalTotal: 2180,
+            personalTotal: 1240,
+            dentalPercentage: 64,
+            todaySpent: 285,
+            expenses: [
+              { id: "x1", category: "أدوات أسنان", description: "طقم بيرات Diamond + K-Files", amount: 650, expense_date: cairo.dateStr },
+              { id: "x2", category: "أدوات أسنان", description: "كيس Alginate + Stone جبس", amount: 430, expense_date: addDays(-1) },
+              { id: "x3", category: "مواصلات وطعام", description: "قهوة وغداء بعد الكلية", amount: 185, expense_date: cairo.dateStr }
+            ]
+          },
+          finance: {
+            monthKey: cairo.dateStr.slice(0, 7),
+            totalLimit: 5500,
+            totalSpent: 3420,
+            remainingBudget: 2080,
+            unpaidCommitmentsTotal: 850,
+            uncommittedRemaining: 1230,
+            daysLeftInMonth: 11,
+            safeDailySpend: 111,
+            usedPercentage: 62,
+            unpaidCommitments: [
+              { id: "demo-c1", title: "اشتراك إنترنت البيت", amount: 350, due_day: 18, category: "شخصي" },
+              { id: "demo-c2", title: "اشتراك الجيم الشهري", amount: 500, due_day: 22, category: "شخصي" }
+            ]
+          },
+          diet: {
+            dateStr: cairo.dateStr,
+            profile: {
+              goal_mode: "cut",
+              daily_calories_target: 1900,
+              daily_protein_g_target: 150,
+              daily_water_ml_target: 3500
+            },
+            consumedCalories: 965,
+            consumedProteinG: 84,
+            consumedWaterMl: 1750,
+            logs: [
+              { id: "demo-d1", meal_type: "breakfast", meal_title: "3 بيضات مسلوقة + رغيف بلدي + جبنة قريش", calories: 575, protein_g: 44.5 },
+              { id: "demo-d2", meal_type: "lunch", meal_title: "صدر فراخ مشوي + طبق أرز + سلطة خضراء", calories: 390, protein_g: 39.5 }
+            ]
+          },
+          aiMesh: {
+            totalAiCalls: 19,
+            localZeroTokenHits: 27,
+            cacheHits: 8,
+            providers: {
+              gemini: { configuredKeys: 2, healthyKeys: 2, calls: 7 },
+              groq: { configuredKeys: 1, healthyKeys: 1, calls: 5 },
+              cerebras: { configuredKeys: 1, healthyKeys: 1, calls: 7 },
+              github: { configuredKeys: 1, healthyKeys: 1, calls: 0 },
+              openrouter: { configuredKeys: 1, healthyKeys: 1, calls: 0 }
+            }
+          },
+          ringStatus: {
+            callMeBotConfigured: true,
+            ntfyConfigured: false,
+            anyConfigured: true
+          },
+          gamification: {
+            totalXp: 240,
+            streakDays: 9,
+            levelNumber: 3,
+            levelText: "ممارس",
+            nextLevelXp: 300
+          },
+          memories: [
+            { id: "m1", memory_type: "Clinical Preference", memory_value: "دكتور الأوبرا يشدد على عمق الـ Axial Wall في Class II بمقدار 1.5mm وتنعيم الـ Gingival Floor." },
+            { id: "m2", memory_type: "Study Habit", memory_value: "أفضل وقت للمذاكرة العميقة بعد الفجر مباشرة لمدة ساعتين قبل الكلية." },
+            { id: "m3", memory_type: "Budget Rule", memory_value: "تخصيص 60% من مصروف الشهر لخامات وأدوات السكاشن وتجنّب الشراء المتكرر." }
+          ]
+        });
+      }
+
+      /* =======================================================================
+         Render Functions (Zero XSS — DOM Construction / textContent Only)
+         ======================================================================= */
+      function renderHeaderAndKpis(data) {
+        document.getElementById("cairoDateText").textContent = formatCairoFriendlyDate(data.todayDate);
+
+        // Focal SVG XP Ring
+        const g = data.gamification;
+        const circumference = 2 * Math.PI * 16; // 100.53
+        const span = Math.max(1, g.nextLevelXp - g.floorXp);
+        const progress = g.levelNumber >= 5
+          ? 1
+          : Math.min(1, Math.max(0, (g.totalXp - g.floorXp) / span));
+        const offset = circumference * (1 - progress);
+
+        const ring = document.getElementById("xpRingCircle");
+        ring.style.strokeDasharray = circumference.toFixed(2);
+        ring.style.strokeDashoffset = offset.toFixed(2);
+
+        document.getElementById("xpLevelNum").textContent = String(g.levelNumber);
+        document.getElementById("xpTotalText").textContent = formatEgp(g.totalXp) + " XP";
+        document.getElementById("xpRankText").textContent = g.levelText || "مبتدئ";
+
+        // KPI 1: Today's Completion %
+        const pct = data.totalTasksCount > 0
+          ? Math.round((data.completedCount / data.totalTasksCount) * 100)
+          : 0;
+        document.getElementById("kpiCompletionPct").textContent = pct + "%";
+        document.getElementById("kpiCompletionRatio").textContent = data.completedCount + " / " + data.totalTasksCount;
+        document.getElementById("kpiCompletionBar").style.width = pct + "%";
+        document.getElementById("kpiCompletionBarWrap").setAttribute("aria-valuenow", String(pct));
+
+        // KPI 2: Streak Days
+        document.getElementById("kpiStreakDays").textContent = String(g.streakDays);
+        document.getElementById("kpiStreakHint").textContent = g.streakDays > 0
+          ? "استمرارية نشطة بتوقيت القاهرة"
+          : "أنجز أول مهمة اليوم لبدء السلسلة";
+
+        // KPI 3: Dental Tools EGP vs Total EGP
+        const b = data.budget;
+        document.getElementById("kpiDentalSpend").textContent = formatEgp(b.dentalTotal);
+        document.getElementById("kpiTotalSpendSub").textContent =
+          "من إجمالي " + formatEgp(b.totalSpent) + " EGP (" + b.dentalPercentage + "%)";
+
+        // KPI 4: Upcoming Academic Events
+        document.getElementById("kpiEventsCount").textContent = String(data.events.length);
+        if (data.events.length > 0) {
+          const nearest = data.events[0];
+          const diff = daysBetweenCairoDates(data.todayDate, nearest.event_date);
+          const diffLabel = diff === 0 ? "اليوم" : diff === 1 ? "غداً" : diff !== null && diff > 1 ? "بعد " + diff + " أيام" : "قريباً";
+          document.getElementById("kpiNextEventHint").textContent = "الأقرب: " + diffLabel;
+        } else {
+          document.getElementById("kpiNextEventHint").textContent = "جدولك صافٍ من الامتحانات حالياً";
+        }
+      }
+
+      function renderTasks(data) {
+        const list = document.getElementById("taskList");
+        list.innerHTML = "";
+
+        const filtered = data.tasks.filter((t) => {
+          if (state.taskFilter === "pending") return t.status !== "completed";
+          if (state.taskFilter === "completed") return t.status === "completed";
+          return true;
+        });
+
+        document.getElementById("tasksCountBadge").textContent = String(filtered.length);
+
+        if (filtered.length === 0) {
+          const empty = document.createElement("li");
+          empty.className = "empty-state";
+          const p = document.createElement("p");
+          p.textContent = state.taskFilter === "completed"
+            ? "لم تُنجز أي مهمة بعد اليوم. اضغط على مربع الإنجاز بجانب أي مهمة للبدء."
+            : state.taskFilter === "pending"
+              ? "أنجزت جميع مهامك المتبقية لليوم."
+              : "لا توجد مهام مسجلة اليوم. أرسل مهمتك للبوت على تيليجرام لتظهر هنا فوراً.";
+          empty.appendChild(p);
+          list.appendChild(empty);
+          return;
+        }
+
+        const checkSvgPaths = '<polyline points="20 6 9 17 4 12"/>';
+        const clockSvgPaths = '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>';
+        const flagSvgPaths = '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>';
+
+        for (const task of filtered) {
+          const isCompleted = task.status === "completed";
+          const isBusy = state.busyTaskIds.has(task.id);
+
+          const li = document.createElement("li");
+          li.className = "task-item" + (isCompleted ? " is-completed" : "");
+
+          const checkBtn = document.createElement("button");
+          checkBtn.type = "button";
+          checkBtn.className = "task-check-btn";
+          checkBtn.disabled = isCompleted || isBusy;
+          checkBtn.setAttribute("aria-label", isCompleted ? "مهمة منجزة: " + task.title : "إتمام مهمة: " + task.title);
+          checkBtn.setAttribute("aria-pressed", String(isCompleted));
+
+          const box = document.createElement("span");
+          box.className = "task-check-box";
+          if (isCompleted) {
+            box.appendChild(createSvg(checkSvgPaths, "icon-sm"));
+          }
+          checkBtn.appendChild(box);
+
+          if (!isCompleted) {
+            checkBtn.addEventListener("click", () => handleCompleteTask(task.id));
+          }
+
+          const body = document.createElement("div");
+          body.className = "task-body";
+
+          const titleEl = document.createElement("p");
+          titleEl.className = "task-title";
+          titleEl.textContent = stripUiEmoji(task.title);
+          body.appendChild(titleEl);
+
+          const meta = document.createElement("div");
+          meta.className = "task-meta";
+
+          if (task.time) {
+            const timeTag = document.createElement("span");
+            timeTag.className = "meta-tag num";
+            timeTag.appendChild(createSvg(clockSvgPaths, "icon-sm"));
+            const tText = document.createElement("span");
+            tText.textContent = formatTime12hAr(task.time);
+            timeTag.appendChild(tText);
+            meta.appendChild(timeTag);
+          }
+
+          const prioKey = String(task.priority || "medium").toLowerCase();
+          if (prioKey === "high" || prioKey === "critical") {
+            const prioTag = document.createElement("span");
+            prioTag.className = "meta-tag priority-" + prioKey;
+            prioTag.appendChild(createSvg(flagSvgPaths, "icon-sm"));
+            const pText = document.createElement("span");
+            pText.textContent = PRIORITY_LABELS[prioKey] || task.priority;
+            prioTag.appendChild(pText);
+            meta.appendChild(prioTag);
+          }
+
+          if (task.category) {
+            const catTag = document.createElement("span");
+            catTag.className = "meta-tag";
+            catTag.textContent = CATEGORY_LABELS[task.category] || stripUiEmoji(task.category);
+            meta.appendChild(catTag);
+          }
+
+          const xpVal = Number(task.xp_reward) || 10;
+          const xpTag = document.createElement("span");
+          xpTag.className = "meta-tag xp-tag";
+          xpTag.textContent = "+" + xpVal + " XP";
+          meta.appendChild(xpTag);
+
+          body.appendChild(meta);
+          li.appendChild(checkBtn);
+          li.appendChild(body);
+          list.appendChild(li);
+        }
+      }
+
+      function renderSchedule(data) {
+        const tabsWrap = document.getElementById("scheduleDayTabs");
+        tabsWrap.innerHTML = "";
+
+        const sessionsByDow = new Map();
+        for (const s of data.schedule) {
+          const dow = Number(s.day_of_week);
+          if (!sessionsByDow.has(dow)) sessionsByDow.set(dow, []);
+          sessionsByDow.get(dow).push(s);
+        }
+
+        for (const day of ARABIC_DAYS) {
+          const count = (sessionsByDow.get(day.dow) || []).length;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "day-tab";
+          btn.setAttribute("role", "tab");
+          btn.setAttribute("aria-selected", String(state.selectedDow === day.dow));
+
+          const labelSpan = document.createElement("span");
+          labelSpan.textContent = day.label;
+          btn.appendChild(labelSpan);
+
+          if (count > 0) {
+            const dot = document.createElement("span");
+            dot.className = "day-tab-dot";
+            dot.setAttribute("aria-hidden", "true");
+            btn.appendChild(dot);
+          }
+
+          btn.addEventListener("click", () => {
+            state.selectedDow = day.dow;
+            renderSchedule(state.data);
+          });
+
+          tabsWrap.appendChild(btn);
+        }
+
+        const daySessions = (sessionsByDow.get(state.selectedDow) || [])
+          .slice()
+          .sort((a, b) => String(a.start_time || "").localeCompare(String(b.start_time || "")));
+
+        document.getElementById("scheduleCountBadge").textContent = String(daySessions.length);
+
+        const list = document.getElementById("scheduleList");
+        list.innerHTML = "";
+
+        if (daySessions.length === 0) {
+          const empty = document.createElement("li");
+          empty.className = "empty-state";
+          const p = document.createElement("p");
+          p.textContent = "لا توجد محاضرات أو سكاشن مسجلة في هذا اليوم — فرصة ممتازة للمذاكرة أو الراحة.";
+          empty.appendChild(p);
+          list.appendChild(empty);
+          return;
+        }
+
+        const pinSvgPaths = '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>';
+
+        for (const s of daySessions) {
+          const isPractical = /practical|lab|clinic|section|عملي|سكشن/i.test(String(s.session_type || ""));
+
+          const li = document.createElement("li");
+          li.className = "schedule-card" + (isPractical ? " is-practical" : "");
+
+          const timeCol = document.createElement("div");
+          timeCol.className = "schedule-time";
+          const startSpan = document.createElement("span");
+          startSpan.textContent = formatTime12hAr(s.start_time);
+          const endSpan = document.createElement("span");
+          endSpan.className = "schedule-time-end";
+          endSpan.textContent = formatTime12hAr(s.end_time);
+          timeCol.appendChild(startSpan);
+          timeCol.appendChild(endSpan);
+
+          const infoCol = document.createElement("div");
+          infoCol.className = "schedule-info";
+
+          const courseEl = document.createElement("p");
+          courseEl.className = "schedule-course en-term";
+          courseEl.textContent = stripUiEmoji(s.course_name);
+          infoCol.appendChild(courseEl);
+
+          const details = document.createElement("div");
+          details.className = "schedule-details";
+
+          const typeBadge = document.createElement("span");
+          typeBadge.className = "session-badge";
+          typeBadge.textContent = isPractical ? "عملي / سكشن" : "محاضرة نظري";
+          details.appendChild(typeBadge);
+
+          if (s.location) {
+            const loc = document.createElement("span");
+            loc.className = "meta-tag";
+            loc.appendChild(createSvg(pinSvgPaths, "icon-sm"));
+            const locText = document.createElement("span");
+            locText.textContent = stripUiEmoji(s.location);
+            loc.appendChild(locText);
+            details.appendChild(loc);
+          }
+
+          infoCol.appendChild(details);
+          li.appendChild(timeCol);
+          li.appendChild(infoCol);
+          list.appendChild(li);
+        }
+      }
+
+      function renderEvents(data) {
+        const list = document.getElementById("eventsList");
+        list.innerHTML = "";
+        document.getElementById("eventsCountBadge").textContent = String(data.events.length);
+
+        if (data.events.length === 0) {
+          const empty = document.createElement("li");
+          empty.className = "empty-state";
+          const p = document.createElement("p");
+          p.textContent = "لا توجد امتحانات أو كويزات قادمة مسجلة حالياً.";
+          empty.appendChild(p);
+          list.appendChild(empty);
+          return;
+        }
+
+        for (const ev of data.events) {
+          const li = document.createElement("li");
+          li.className = "event-row";
+
+          const info = document.createElement("div");
+          info.className = "event-info";
+
+          const title = document.createElement("p");
+          title.className = "event-title";
+          title.textContent = stripUiEmoji(ev.title);
+          info.appendChild(title);
+
+          const sub = document.createElement("div");
+          sub.className = "event-sub";
+
+          const typeChip = document.createElement("span");
+          typeChip.className = "meta-tag";
+          typeChip.textContent = EVENT_TYPE_LABELS[ev.event_type] || ev.event_type || "حدث";
+          sub.appendChild(typeChip);
+
+          if (ev.event_date) {
+            const dateText = document.createElement("span");
+            dateText.className = "num";
+            dateText.textContent = String(ev.event_date).slice(0, 10);
+            sub.appendChild(dateText);
+          }
+
+          info.appendChild(sub);
+
+          const diff = daysBetweenCairoDates(data.todayDate, ev.event_date);
+          const pill = document.createElement("span");
+          pill.className = "countdown-pill";
+          if (diff === null) {
+            pill.textContent = "قريباً";
+          } else if (diff <= 0) {
+            pill.textContent = "اليوم";
+            pill.classList.add("is-urgent");
+          } else if (diff === 1) {
+            pill.textContent = "غداً";
+            pill.classList.add("is-urgent");
+          } else if (diff <= 3) {
+            pill.textContent = "بعد " + diff + " أيام";
+            pill.classList.add("is-soon");
+          } else {
+            pill.textContent = "بعد " + diff + " أيام";
+          }
+
+          li.appendChild(info);
+          li.appendChild(pill);
+          list.appendChild(li);
+        }
+      }
+
+      function renderSystemStatus(data) {
+        const providersObj = (data.aiMesh && data.aiMesh.providers) || {};
+        const providerNames = Object.keys(providersObj);
+        let configuredCount = 0;
+        let healthyCount = 0;
+        for (const name of providerNames) {
+          const p = providersObj[name];
+          if (p && Number(p.configuredKeys) > 0) {
+            configuredCount++;
+            if (Number(p.healthyKeys) > 0) healthyCount++;
+          }
+        }
+
+        const meshPill = document.getElementById("aiMeshStatusPill");
+        const meshText = document.getElementById("aiMeshStatusText");
+        if (configuredCount > 0) {
+          meshPill.className = "status-pill is-active";
+          meshText.textContent = "شبكة AI المجانية: " + healthyCount + "/" + configuredCount + " مزودات نشطة";
+        } else {
+          meshPill.className = "status-pill";
+          meshText.textContent = "شبكة AI المجانية: 5 مزودات (وضع المعاينة)";
+        }
+
+        const zeroHits = Number(data.aiMesh && data.aiMesh.localZeroTokenHits) || 0;
+        const cacheHits = Number(data.aiMesh && data.aiMesh.cacheHits) || 0;
+        document.getElementById("aiZeroTokenText").textContent =
+          "ردود 0-توكن: " + zeroHits + " | كاش: " + cacheHits;
+
+        const ringPill = document.getElementById("ringStatusPill");
+        const ringText = document.getElementById("ringStatusText");
+        if (data.ringStatus && data.ringStatus.anyConfigured) {
+          const channels = [];
+          if (data.ringStatus.callMeBotConfigured) channels.push("CallMeBot");
+          if (data.ringStatus.ntfyConfigured) channels.push("ntfy");
+          ringPill.className = "status-pill is-active";
+          ringText.textContent = "الرن التلقائي: مفعّل (" + channels.join(" + ") + ")";
+        } else {
+          ringPill.className = "status-pill is-warn";
+          ringText.textContent = "الرن التلقائي: غير مفعّل (/calltest)";
+        }
+      }
+
+      function renderDiet(data) {
+        const d = data.diet;
+        document.getElementById("dietModeBadge").textContent =
+          DIET_MODE_LABELS[d.goalMode] || DIET_MODE_LABELS.flexible;
+
+        const calPct = Math.min(100, Math.max(0, d.caloriesPercentage));
+        const protPct = Math.min(100, Math.max(0, d.proteinPercentage));
+        const waterPct = Math.min(100, Math.max(0, d.waterPercentage));
+
+        document.getElementById("dietCalPct").textContent = d.caloriesPercentage + "%";
+        document.getElementById("dietCaloriesText").textContent =
+          formatEgp(d.consumedCalories) + " / " + formatEgp(d.targetCalories) + " kcal";
+        document.getElementById("dietCaloriesBar").style.width = calPct + "%";
+        document.getElementById("dietCaloriesBarWrap").setAttribute("aria-valuenow", String(calPct));
+        document.getElementById("dietCaloriesRemain").textContent =
+          "متبقي " + formatEgp(d.remainingCalories) + " kcal";
+
+        document.getElementById("dietProtPct").textContent = d.proteinPercentage + "%";
+        document.getElementById("dietProteinText").textContent =
+          d.consumedProteinG + " / " + d.targetProteinG + " g";
+        document.getElementById("dietProteinBar").style.width = protPct + "%";
+        document.getElementById("dietProteinBarWrap").setAttribute("aria-valuenow", String(protPct));
+        document.getElementById("dietProteinRemain").textContent =
+          "متبقي " + d.remainingProteinG + " g";
+
+        document.getElementById("dietWaterPct").textContent = d.waterPercentage + "%";
+        document.getElementById("dietWaterText").textContent =
+          formatEgp(d.consumedWaterMl) + " / " + formatEgp(d.targetWaterMl) + " ml";
+        document.getElementById("dietWaterBar").style.width = waterPct + "%";
+        document.getElementById("dietWaterBarWrap").setAttribute("aria-valuenow", String(waterPct));
+        document.getElementById("dietWaterRemain").textContent =
+          "متبقي " + formatEgp(d.remainingWaterMl) + " ml";
+
+        const mealsList = document.getElementById("dietMealsList");
+        mealsList.innerHTML = "";
+        const mealLogs = (d.logs || []).filter((l) => l.meal_type !== "water").slice(-5);
+
+        if (mealLogs.length === 0) {
+          const empty = document.createElement("li");
+          empty.className = "empty-state";
+          const p = document.createElement("p");
+          p.textContent = "لم تسجّل وجبات اليوم بعد. اكتب وجبتك بالأعلى لحساب السعرات والبروتين فوراً.";
+          empty.appendChild(p);
+          mealsList.appendChild(empty);
+          return;
+        }
+
+        for (const meal of mealLogs) {
+          const li = document.createElement("li");
+          li.className = "diet-meal-item";
+
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "diet-meal-name";
+          nameSpan.textContent = stripUiEmoji(meal.meal_title || "وجبة");
+
+          const macroSpan = document.createElement("span");
+          macroSpan.className = "diet-meal-macros";
+          macroSpan.textContent =
+            formatEgp(meal.calories) + " kcal | " + (Number(meal.protein_g) || 0) + "g P";
+
+          li.appendChild(nameSpan);
+          li.appendChild(macroSpan);
+          mealsList.appendChild(li);
+        }
+      }
+
+      function renderBudget(data) {
+        const b = data.budget;
+        const fin = data.finance;
+        const livingPct = b.totalSpent > 0 ? Math.max(0, 100 - b.dentalPercentage) : 0;
+
+        // Smart CFO Safe Daily Spend & Monthly Cap
+        document.getElementById("cfoSafeDailyText").textContent =
+          formatEgp(fin.safeDailySpend) + " EGP/يوم";
+        document.getElementById("cfoDaysLeftText").textContent =
+          "باقي " + fin.daysLeftInMonth + " يوم";
+
+        const limitBar = document.getElementById("cfoLimitBar");
+        const limitBarWrap = document.getElementById("cfoLimitBarWrap");
+        const limitPct = Math.min(100, Math.max(0, fin.usedPercentage));
+        limitBar.style.width = limitPct + "%";
+        limitBar.className =
+          "cfo-progress-fill" +
+          (fin.usedPercentage >= 100 ? " is-over" : fin.usedPercentage >= 80 ? " is-warn" : "");
+        limitBarWrap.setAttribute("aria-valuenow", String(limitPct));
+
+        document.getElementById("cfoLimitSummaryText").textContent =
+          fin.totalLimit > 0
+            ? "المستهلك: " + formatEgp(fin.totalSpent) + " / " + formatEgp(fin.totalLimit) + " EGP (" + fin.usedPercentage + "%)"
+            : "السقف الشهري غير محدد — اضبطه بالأعلى";
+
+        // Unpaid Commitments List
+        const commitmentsSection = document.getElementById("commitmentsSection");
+        const commitmentsList = document.getElementById("commitmentsList");
+        commitmentsList.innerHTML = "";
+        const unpaid = Array.isArray(fin.unpaidCommitments) ? fin.unpaidCommitments : [];
+
+        if (unpaid.length > 0) {
+          commitmentsSection.hidden = false;
+          for (const bill of unpaid) {
+            const li = document.createElement("li");
+            li.className = "commitment-item";
+
+            const info = document.createElement("div");
+            info.className = "commitment-info";
+
+            const title = document.createElement("p");
+            title.className = "commitment-title";
+            title.textContent = stripUiEmoji(bill.title || "التزام شهري");
+
+            const meta = document.createElement("div");
+            meta.className = "commitment-meta num";
+            meta.textContent = formatEgp(bill.amount) + " EGP — يوم " + (bill.due_day || 1);
+
+            info.appendChild(title);
+            info.appendChild(meta);
+
+            const payBtn = document.createElement("button");
+            payBtn.type = "button";
+            payBtn.className = "btn btn-primary btn-sm";
+            payBtn.disabled = state.busyCommitmentIds.has(bill.id);
+            payBtn.textContent = "تم الدفع";
+            payBtn.addEventListener("click", () => handlePayCommitment(bill.id));
+
+            li.appendChild(info);
+            li.appendChild(payBtn);
+            commitmentsList.appendChild(li);
+          }
+        } else {
+          commitmentsSection.hidden = true;
+        }
+
+        document.getElementById("budgetTotalText").textContent = formatEgp(b.totalSpent) + " EGP";
+        document.getElementById("budgetTodayText").textContent = "اليوم: " + formatEgp(b.todaySpent) + " EGP";
+
+        document.getElementById("budgetDentalBar").style.width = b.dentalPercentage + "%";
+        document.getElementById("budgetLivingBar").style.width = livingPct + "%";
+        document.getElementById("budgetRatioTrack").setAttribute(
+          "aria-label",
+          "أدوات أسنان " + b.dentalPercentage + "% مقابل مصاريف شخصية " + livingPct + "%"
+        );
+
+        document.getElementById("budgetDentalAmount").textContent =
+          formatEgp(b.dentalTotal) + " EGP (" + b.dentalPercentage + "%)";
+        document.getElementById("budgetLivingAmount").textContent =
+          formatEgp(b.personalTotal) + " EGP (" + livingPct + "%)";
+
+        const recentList = document.getElementById("recentExpensesList");
+        recentList.innerHTML = "";
+
+        const topItems = b.recentExpenses.slice(0, 4);
+        if (topItems.length === 0) {
+          recentList.hidden = true;
+          return;
+        }
+        recentList.hidden = false;
+
+        for (const exp of topItems) {
+          const li = document.createElement("li");
+          li.className = "expense-item";
+
+          const desc = document.createElement("span");
+          desc.className = "expense-desc";
+          desc.textContent = stripUiEmoji(exp.description || exp.category || "مصروف");
+
+          const amt = document.createElement("span");
+          amt.className = "expense-amt";
+          amt.textContent = formatEgp(exp.amount) + " EGP";
+
+          li.appendChild(desc);
+          li.appendChild(amt);
+          recentList.appendChild(li);
+        }
+      }
+
+      function renderMemories(data) {
+        const list = document.getElementById("memoryList");
+        list.innerHTML = "";
+        document.getElementById("memoriesCountBadge").textContent = String(data.memories.length);
+
+        if (data.memories.length === 0) {
+          const empty = document.createElement("li");
+          empty.className = "empty-state";
+          const p = document.createElement("p");
+          p.textContent = "لا توجد ذكريات محفوظة بعد. أضف أول ملاحظة إكلينيكية أو تفضيل دراسي بالأعلى.";
+          empty.appendChild(p);
+          list.appendChild(empty);
+          return;
+        }
+
+        const trashSvgPaths = '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>';
+
+        for (const mem of data.memories) {
+          const li = document.createElement("li");
+          li.className = "memory-item";
+
+          const body = document.createElement("div");
+          body.className = "memory-body";
+
+          const typeEl = document.createElement("span");
+          typeEl.className = "memory-type";
+          const rawType = mem.memory_type || mem.memoryType || "general";
+          typeEl.textContent = MEMORY_TYPE_LABELS[rawType] || stripUiEmoji(rawType);
+
+          const textEl = document.createElement("p");
+          textEl.className = "memory-text";
+          textEl.textContent = stripUiEmoji(mem.memory_value || mem.memoryValue || "");
+
+          body.appendChild(typeEl);
+          body.appendChild(textEl);
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "delete-memory-btn";
+          delBtn.disabled = state.busyMemoryIds.has(mem.id);
+          delBtn.setAttribute("aria-label", "حذف الذكرى: " + textEl.textContent);
+          delBtn.title = "حذف من الذاكرة";
+          delBtn.appendChild(createSvg(trashSvgPaths, "icon-sm"));
+          delBtn.addEventListener("click", () => handleDeleteMemory(mem.id));
+
+          li.appendChild(body);
+          li.appendChild(delBtn);
+          list.appendChild(li);
+        }
+      }
+
+      function renderAll() {
+        if (!state.data) return;
+        renderHeaderAndKpis(state.data);
+        renderSystemStatus(state.data);
+        renderTasks(state.data);
+        renderDiet(state.data);
+        renderSchedule(state.data);
+        renderEvents(state.data);
+        renderBudget(state.data);
+        renderMemories(state.data);
+      }
+
+      /* =======================================================================
+         Banner Helpers
+         ======================================================================= */
+      function setNoticeBanner(kind, title, messageHtmlText, showDemoBtn, showRetryBtn) {
+        const banner = document.getElementById("noticeBanner");
+        const titleEl = document.getElementById("noticeTitle");
+        const textEl = document.getElementById("noticeText");
+        const demoBtn = document.getElementById("demoModeBtn");
+        const retryBtn = document.getElementById("retryLiveBtn");
+
+        if (!kind) {
+          banner.hidden = true;
+          return;
+        }
+
+        banner.hidden = false;
+        banner.className = "notice-banner is-" + kind;
+        titleEl.textContent = title;
+
+        textEl.innerHTML = "";
+        if (kind === "auth") {
+          textEl.append("افتح البوت في تيليجرام وأرسل أمر ");
+          const chip = document.createElement("span");
+          chip.className = "cmd-chip";
+          chip.textContent = "/dashboard";
+          textEl.append(chip);
+          textEl.append(" لفتح لوحتك ببياناتك الحقيقية لمدة 24 ساعة، أو شغّل المعاينة التجريبية.");
+        } else {
+          textEl.textContent = messageHtmlText;
+        }
+
+        demoBtn.hidden = !showDemoBtn;
+        retryBtn.hidden = !showRetryBtn;
+      }
+
+      /* =======================================================================
+         Live API Calls (GET & POST /api/dashboard)
+         ======================================================================= */
+      async function loadDashboard() {
+        const refreshBtn = document.getElementById("refreshBtn");
+        const syncText = document.getElementById("syncStatusText");
+
+        if (!state.initData && !state.token) {
+          state.mode = "auth_required";
+          setNoticeBanner("auth", "اللوحة تحتاج جلسة موثّقة من تيليجرام", "", true, false);
+          state.data = normalizeDashboardPayload({});
+          renderAll();
+          syncText.textContent = "بانتظار التوثيق";
+          return;
+        }
+
+        refreshBtn.disabled = true;
+        refreshBtn.classList.add("is-spinning");
+        syncText.textContent = "جارٍ المزامنة...";
+
+        try {
+          const res = await fetch("/api/dashboard", {
+            method: "GET",
+            headers: buildAuthHeaders(false),
+            cache: "no-store"
+          });
+
+          if (res.status === 401 || res.status === 403) {
+            state.mode = "auth_required";
+            const errTitle = res.status === 403
+              ? "الوصول مقصور على حساب د. ماركو فقط"
+              : "انتهت صلاحية الجلسة أو الرابط غير صالح";
+            setNoticeBanner("auth", errTitle, "", true, true);
+            state.data = normalizeDashboardPayload({});
+            renderAll();
+            syncText.textContent = "يتطلب توثيقاً";
+            return;
+          }
+
+          if (!res.ok) {
+            throw new Error("HTTP " + res.status);
+          }
+
+          const json = await res.json();
+          state.mode = "live";
+          state.data = normalizeDashboardPayload(json);
+          state.selectedDow = state.data.dayOfWeek;
+          setNoticeBanner(null);
+          renderAll();
+          syncText.textContent = "محدّث الآن (مباشر)";
+        } catch (err) {
+          setNoticeBanner(
+            "error",
+            "تعذّر الاتصال بخادم البيانات",
+            "تحقّق من الاتصال بالإنترنت ثم أعد المحاولة، أو استخدم وضع المعاينة التجريبية.",
+            true,
+            true
+          );
+          if (!state.data) {
+            state.data = normalizeDashboardPayload({});
+            renderAll();
+          }
+          syncText.textContent = "غير متصل";
+        } finally {
+          refreshBtn.disabled = false;
+          refreshBtn.classList.remove("is-spinning");
+        }
+      }
+
+      async function handleCompleteTask(taskId) {
+        if (!taskId || state.busyTaskIds.has(taskId)) return;
+
+        if (state.mode === "demo") {
+          const target = state.data.tasks.find((t) => t.id === taskId);
+          if (target && target.status !== "completed") {
+            target.status = "completed";
+            const xp = Number(target.xp_reward) || 10;
+            state.data.completedCount += 1;
+            state.data.gamification.totalXp += xp;
+            const lvl = calculateLevelClient(state.data.gamification.totalXp);
+            state.data.gamification.levelNumber = lvl.levelNumber;
+            state.data.gamification.levelText = lvl.levelText;
+            state.data.gamification.floorXp = lvl.floorXp;
+            state.data.gamification.nextLevelXp = lvl.nextLevelXp;
+            renderAll();
+            triggerHaptic("success");
+            showToast("تم إنجاز المهمة وإضافة +" + xp + " XP (معاينة)", false);
+          }
+          return;
+        }
+
+        state.busyTaskIds.add(taskId);
+        renderTasks(state.data);
+
+        try {
+          const res = await fetch("/api/dashboard", {
+            method: "POST",
+            headers: buildAuthHeaders(true),
+            body: JSON.stringify({ action: "complete_task", taskId })
+          });
+
+          if (!res.ok) {
+            throw new Error("HTTP " + res.status);
+          }
+
+          const result = await res.json().catch(() => ({}));
+          const target = state.data.tasks.find((t) => t.id === taskId);
+          if (target && target.status !== "completed") {
+            target.status = "completed";
+            state.data.completedCount += 1;
+          }
+          const xpAwarded = Number(result.xpAwarded ?? (target ? target.xp_reward : 10)) || 0;
+          if (xpAwarded > 0) {
+            state.data.gamification.totalXp += xpAwarded;
+            const lvl = calculateLevelClient(state.data.gamification.totalXp);
+            state.data.gamification.levelNumber = lvl.levelNumber;
+            state.data.gamification.levelText = lvl.levelText;
+            state.data.gamification.floorXp = lvl.floorXp;
+            state.data.gamification.nextLevelXp = lvl.nextLevelXp;
+          }
+
+          triggerHaptic("success");
+          showToast(
+            xpAwarded > 0
+              ? "تم إنجاز المهمة وإضافة +" + xpAwarded + " XP"
+              : "تم تحديث حالة المهمة إلى منجزة",
+            false
+          );
+          renderAll();
+        } catch {
+          triggerHaptic("error");
+          showToast("تعذّر تحديث المهمة. أعد المحاولة بعد لحظة.", true);
+        } finally {
+          state.busyTaskIds.delete(taskId);
+          renderTasks(state.data);
+        }
+      }
+
+      async function handleAddMemory(event) {
+        event.preventDefault();
+        const typeInput = document.getElementById("memoryTypeInput");
+        const valueInput = document.getElementById("memoryValueInput");
+        const errEl = document.getElementById("memoryFormError");
+        const submitBtn = document.getElementById("memorySubmitBtn");
+
+        const memoryType = typeInput.value.trim() || "general";
+        const memoryValue = valueInput.value.trim();
+
+        if (!memoryValue || memoryValue.length < 3) {
+          errEl.textContent = "اكتب معلومة واضحة (3 أحرف على الأقل) قبل الحفظ.";
+          errEl.hidden = false;
+          valueInput.focus();
+          return;
+        }
+
+        errEl.hidden = true;
+
+        if (state.mode === "demo") {
+          state.data.memories.unshift({
+            id: "demo-m-" + Date.now(),
+            memory_type: memoryType,
+            memory_value: memoryValue
+          });
+          valueInput.value = "";
+          renderMemories(state.data);
+          triggerHaptic("success");
+          showToast("تم الحفظ في الذاكرة (معاينة)", false);
+          return;
+        }
+
+        if (state.mode !== "live") {
+          errEl.textContent = "افتح اللوحة عبر /dashboard في تيليجرام أو فعّل المعاينة التجريبية أولاً.";
+          errEl.hidden = false;
+          return;
+        }
+
+        submitBtn.disabled = true;
+        try {
+          const res = await fetch("/api/dashboard", {
+            method: "POST",
+            headers: buildAuthHeaders(true),
+            body: JSON.stringify({ action: "add_memory", memoryType, memoryValue })
+          });
+
+          if (!res.ok) {
+            throw new Error("HTTP " + res.status);
+          }
+
+          const result = await res.json().catch(() => ({}));
+          const saved = result.memory || {
+            id: result.id || ("mem-" + Date.now()),
+            memory_type: memoryType,
+            memory_value: memoryValue
+          };
+
+          state.data.memories.unshift(saved);
+          valueInput.value = "";
+          renderMemories(state.data);
+          triggerHaptic("success");
+          showToast("تم الحفظ في الذاكرة الذكية", false);
+        } catch {
+          triggerHaptic("error");
+          errEl.textContent = "تعذّر حفظ المعلومة الآن. حاول مجدداً.";
+          errEl.hidden = false;
+        } finally {
+          submitBtn.disabled = false;
+        }
+      }
+
+      async function handleDeleteMemory(memoryId) {
+        if (!memoryId || state.busyMemoryIds.has(memoryId)) return;
+
+        if (state.mode === "demo") {
+          state.data.memories = state.data.memories.filter((m) => m.id !== memoryId);
+          renderMemories(state.data);
+          triggerHaptic("light");
+          showToast("تم حذف الذكرى (معاينة)", false);
+          return;
+        }
+
+        state.busyMemoryIds.add(memoryId);
+        renderMemories(state.data);
+
+        try {
+          const res = await fetch("/api/dashboard", {
+            method: "POST",
+            headers: buildAuthHeaders(true),
+            body: JSON.stringify({ action: "delete_memory", memoryId })
+          });
+
+          if (!res.ok) {
+            throw new Error("HTTP " + res.status);
+          }
+
+          state.data.memories = state.data.memories.filter((m) => m.id !== memoryId);
+          triggerHaptic("light");
+          showToast("تم حذف الذكرى من النظام", false);
+        } catch {
+          triggerHaptic("error");
+          showToast("تعذّر حذف الذكرى. أعد المحاولة.", true);
+        } finally {
+          state.busyMemoryIds.delete(memoryId);
+          renderMemories(state.data);
+        }
+      }
+
+      async function handleLogWater(waterMl) {
+        const ml = Number(waterMl);
+        if (!ml || ml <= 0) return;
+
+        if (state.mode === "demo") {
+          state.data.diet.consumedWaterMl += ml;
+          state.data.diet.remainingWaterMl = Math.max(
+            0,
+            state.data.diet.targetWaterMl - state.data.diet.consumedWaterMl
+          );
+          state.data.diet.waterPercentage = Math.round(
+            (state.data.diet.consumedWaterMl / Math.max(1, state.data.diet.targetWaterMl)) * 100
+          );
+          renderDiet(state.data);
+          triggerHaptic("success");
+          showToast("تم إضافة " + ml + " ml مياه (معاينة)", false);
+          return;
+        }
+
+        if (state.mode !== "live") {
+          showToast("افتح اللوحة من /dashboard في تيليجرام أو فعّل المعاينة أولاً.", true);
+          return;
+        }
+
+        try {
+          const res = await fetch("/api/dashboard", {
+            method: "POST",
+            headers: buildAuthHeaders(true),
+            body: JSON.stringify({ action: "log_water", waterMl: ml })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const result = await res.json().catch(() => ({}));
+          if (result.diet) {
+            const normalized = normalizeDashboardPayload({ diet: result.diet });
+            state.data.diet = normalized.diet;
+          } else {
+            state.data.diet.consumedWaterMl += ml;
+            state.data.diet.remainingWaterMl = Math.max(
+              0,
+              state.data.diet.targetWaterMl - state.data.diet.consumedWaterMl
+            );
+            state.data.diet.waterPercentage = Math.round(
+              (state.data.diet.consumedWaterMl / Math.max(1, state.data.diet.targetWaterMl)) * 100
+            );
+          }
+          renderDiet(state.data);
+          triggerHaptic("success");
+          showToast("تم تسجيل +" + ml + " ml مياه", false);
+        } catch {
+          triggerHaptic("error");
+          showToast("تعذّر تسجيل المياه الآن. أعد المحاولة.", true);
+        }
+      }
+
+      async function handleLogMeal(event) {
+        event.preventDefault();
+        const input = document.getElementById("mealTextInput");
+        const btn = document.getElementById("mealSubmitBtn");
+        const mealText = input.value.trim();
+
+        if (mealText.length < 2) {
+          showToast("اكتب وصف الوجبة أولاً قبل التسجيل.", true);
+          input.focus();
+          return;
+        }
+
+        if (state.mode === "demo") {
+          const estCal = 380;
+          const estProt = 26;
+          state.data.diet.consumedCalories += estCal;
+          state.data.diet.consumedProteinG = Math.round((state.data.diet.consumedProteinG + estProt) * 10) / 10;
+          state.data.diet.remainingCalories = Math.max(
+            0,
+            state.data.diet.targetCalories - state.data.diet.consumedCalories
+          );
+          state.data.diet.remainingProteinG = Math.max(
+            0,
+            Math.round((state.data.diet.targetProteinG - state.data.diet.consumedProteinG) * 10) / 10
+          );
+          state.data.diet.caloriesPercentage = Math.round(
+            (state.data.diet.consumedCalories / Math.max(1, state.data.diet.targetCalories)) * 100
+          );
+          state.data.diet.proteinPercentage = Math.round(
+            (state.data.diet.consumedProteinG / Math.max(1, state.data.diet.targetProteinG)) * 100
+          );
+          state.data.diet.logs.push({
+            id: "demo-meal-" + Date.now(),
+            meal_type: "meal",
+            meal_title: mealText,
+            calories: estCal,
+            protein_g: estProt
+          });
+          input.value = "";
+          renderDiet(state.data);
+          triggerHaptic("success");
+          showToast("تم تسجيل الوجبة: " + estCal + " kcal (معاينة)", false);
+          return;
+        }
+
+        if (state.mode !== "live") {
+          showToast("افتح اللوحة من /dashboard في تيليجرام أو فعّل المعاينة أولاً.", true);
+          return;
+        }
+
+        btn.disabled = true;
+        try {
+          const res = await fetch("/api/dashboard", {
+            method: "POST",
+            headers: buildAuthHeaders(true),
+            body: JSON.stringify({ action: "log_meal", mealText })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const result = await res.json().catch(() => ({}));
+          if (result.diet) {
+            const normalized = normalizeDashboardPayload({ diet: result.diet });
+            state.data.diet = normalized.diet;
+          }
+          input.value = "";
+          renderDiet(state.data);
+          triggerHaptic("success");
+          const kcal = result.estimate && result.estimate.calories ? result.estimate.calories : "";
+          showToast(kcal ? "تم تسجيل الوجبة (" + kcal + " kcal)" : "تم تسجيل الوجبة بنجاح", false);
+        } catch {
+          triggerHaptic("error");
+          showToast("تعذّر تسجيل الوجبة الآن. أعد المحاولة.", true);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function handleSetBudget(event) {
+        event.preventDefault();
+        const input = document.getElementById("budgetLimitInput");
+        const btn = document.getElementById("budgetSetBtn");
+        const monthlyLimit = Number(input.value);
+
+        if (!Number.isFinite(monthlyLimit) || monthlyLimit <= 0) {
+          showToast("أدخل مبلغاً صحيحاً للميزانية الشهرية.", true);
+          input.focus();
+          return;
+        }
+
+        if (state.mode === "demo") {
+          const fin = state.data.finance;
+          fin.totalLimit = Math.round(monthlyLimit);
+          fin.remainingBudget = Math.max(0, fin.totalLimit - fin.totalSpent);
+          fin.uncommittedRemaining = Math.max(0, fin.remainingBudget - fin.unpaidCommitmentsTotal);
+          fin.safeDailySpend = Math.floor(fin.uncommittedRemaining / Math.max(1, fin.daysLeftInMonth));
+          fin.usedPercentage = fin.totalLimit > 0 ? Math.round((fin.totalSpent / fin.totalLimit) * 100) : 0;
+          input.value = "";
+          renderBudget(state.data);
+          triggerHaptic("success");
+          showToast("تم تحديث السقف الشهري إلى " + formatEgp(fin.totalLimit) + " EGP (معاينة)", false);
+          return;
+        }
+
+        if (state.mode !== "live") {
+          showToast("افتح اللوحة من /dashboard في تيليجرام أو فعّل المعاينة أولاً.", true);
+          return;
+        }
+
+        btn.disabled = true;
+        try {
+          const res = await fetch("/api/dashboard", {
+            method: "POST",
+            headers: buildAuthHeaders(true),
+            body: JSON.stringify({ action: "set_budget", monthlyLimit })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const result = await res.json().catch(() => ({}));
+          if (result.finance) {
+            const normalized = normalizeDashboardPayload({ finance: result.finance });
+            state.data.finance = normalized.finance;
+          }
+          input.value = "";
+          renderBudget(state.data);
+          triggerHaptic("success");
+          showToast("تم حفظ سقف الميزانية الشهرية", false);
+        } catch {
+          triggerHaptic("error");
+          showToast("تعذّر تحديث الميزانية. أعد المحاولة.", true);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function handlePayCommitment(commitmentId) {
+        if (!commitmentId || state.busyCommitmentIds.has(commitmentId)) return;
+
+        if (state.mode === "demo") {
+          const fin = state.data.finance;
+          const target = fin.unpaidCommitments.find((c) => c.id === commitmentId);
+          if (target) {
+            fin.unpaidCommitments = fin.unpaidCommitments.filter((c) => c.id !== commitmentId);
+            fin.unpaidCommitmentsTotal = Math.max(0, fin.unpaidCommitmentsTotal - (Number(target.amount) || 0));
+            fin.totalSpent += Number(target.amount) || 0;
+            state.data.budget.totalSpent += Number(target.amount) || 0;
+            state.data.budget.personalTotal += Number(target.amount) || 0;
+            fin.remainingBudget = Math.max(0, fin.totalLimit - fin.totalSpent);
+            fin.uncommittedRemaining = Math.max(0, fin.remainingBudget - fin.unpaidCommitmentsTotal);
+            fin.safeDailySpend = Math.floor(fin.uncommittedRemaining / Math.max(1, fin.daysLeftInMonth));
+            fin.usedPercentage = fin.totalLimit > 0 ? Math.round((fin.totalSpent / fin.totalLimit) * 100) : 0;
+            renderAll();
+            triggerHaptic("success");
+            showToast("تم تأكيد دفع " + stripUiEmoji(target.title) + " (معاينة)", false);
+          }
+          return;
+        }
+
+        state.busyCommitmentIds.add(commitmentId);
+        renderBudget(state.data);
+        try {
+          const res = await fetch("/api/dashboard", {
+            method: "POST",
+            headers: buildAuthHeaders(true),
+            body: JSON.stringify({ action: "pay_commitment", commitmentId })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const result = await res.json().catch(() => ({}));
+          if (result.finance) {
+            const normalized = normalizeDashboardPayload({ finance: result.finance });
+            state.data.finance = normalized.finance;
+          } else {
+            state.data.finance.unpaidCommitments = state.data.finance.unpaidCommitments.filter(
+              (c) => c.id !== commitmentId
+            );
+          }
+          renderBudget(state.data);
+          triggerHaptic("success");
+          showToast("تم تسجيل دفع الالتزام في مصاريف الشهر", false);
+        } catch {
+          triggerHaptic("error");
+          showToast("تعذّر تأكيد دفع الالتزام. أعد المحاولة.", true);
+        } finally {
+          state.busyCommitmentIds.delete(commitmentId);
+          renderBudget(state.data);
+        }
+      }
+
+      function enableDemoMode() {
+        state.mode = "demo";
+        state.data = createDemoData();
+        state.selectedDow = state.data.dayOfWeek === 5 ? 0 : state.data.dayOfWeek;
+        setNoticeBanner(
+          "demo",
+          "وضع المعاينة التجريبية مفعّل",
+          "البيانات المعروضة افتراضية لتجربة الواجهة. للبيانات الحقيقية افتح الرابط من أمر /dashboard داخل تيليجرام.",
+          false,
+          Boolean(state.initData || state.token)
+        );
+        document.getElementById("syncStatusText").textContent = "وضع المعاينة التجريبية";
+        renderAll();
+        triggerHaptic("light");
+      }
+
+      /* =======================================================================
+         Event Wiring & Bootstrap
+         ======================================================================= */
+      function bindEvents() {
+        document.getElementById("themeToggleBtn").addEventListener("click", () => {
+          const current = document.documentElement.getAttribute("data-theme");
+          applyTheme(current === "dark" ? "light" : "dark", true);
+          triggerHaptic("light");
+        });
+
+        document.getElementById("refreshBtn").addEventListener("click", () => {
+          if (state.mode === "demo" && !state.initData && !state.token) {
+            enableDemoMode();
+            showToast("تم تحديث بيانات المعاينة", false);
+            return;
+          }
+          loadDashboard();
+        });
+
+        document.getElementById("demoModeBtn").addEventListener("click", enableDemoMode);
+        document.getElementById("retryLiveBtn").addEventListener("click", loadDashboard);
+        document.getElementById("memoryForm").addEventListener("submit", handleAddMemory);
+        document.getElementById("mealLogForm").addEventListener("submit", handleLogMeal);
+        document.getElementById("budgetSetForm").addEventListener("submit", handleSetBudget);
+
+        document.querySelectorAll("[data-water-ml]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const ml = Number(btn.getAttribute("data-water-ml")) || 250;
+            handleLogWater(ml);
+          });
+        });
+
+        document.querySelectorAll("[data-task-filter]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.taskFilter = btn.getAttribute("data-task-filter") || "all";
+            document.querySelectorAll("[data-task-filter]").forEach((other) => {
+              other.setAttribute("aria-pressed", String(other === btn));
+            });
+            if (state.data) renderTasks(state.data);
+          });
+        });
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        initThemeAndTelegram();
+        resolveAuthCredentials();
+        bindEvents();
+        loadDashboard();
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -8,7 +8,7 @@ export type ModelTaskType =
     | "DEEP_ANALYSIS"
     | "VOICE_TRANSCRIBE";
 
-export type ModelProvider = "gemini" | "groq";
+export type ModelProvider = "gemini" | "groq" | "cerebras" | "github" | "openrouter";
 
 export interface ModelCandidate {
     provider: ModelProvider;
@@ -35,11 +35,35 @@ export const config = {
     get GROQ_API_KEY(): string | null {
         return process.env.GROQ_API_KEY || null;
     },
+    get GROQ_API_KEYS(): string | null {
+        return process.env.GROQ_API_KEYS || null;
+    },
     get GEMINI_API_KEY(): string | null {
         return process.env.GEMINI_API_KEY || null;
     },
+    get GEMINI_API_KEYS(): string | null {
+        return process.env.GEMINI_API_KEYS || null;
+    },
     get GEMINI_PRO_API_KEY(): string | null {
         return process.env.GEMINI_PRO_API_KEY || process.env.GEMINI_API_KEY || null;
+    },
+    get CEREBRAS_API_KEY(): string | null {
+        return process.env.CEREBRAS_API_KEY || null;
+    },
+    get CEREBRAS_API_KEYS(): string | null {
+        return process.env.CEREBRAS_API_KEYS || null;
+    },
+    get GITHUB_MODELS_TOKEN(): string | null {
+        return process.env.GITHUB_MODELS_TOKEN || null;
+    },
+    get GITHUB_MODELS_TOKENS(): string | null {
+        return process.env.GITHUB_MODELS_TOKENS || null;
+    },
+    get OPENROUTER_API_KEY(): string | null {
+        return process.env.OPENROUTER_API_KEY || null;
+    },
+    get OPENROUTER_API_KEYS(): string | null {
+        return process.env.OPENROUTER_API_KEYS || null;
     },
     get NOTION_SECRET(): string | null {
         return process.env.NOTION_SECRET || null;
@@ -65,51 +89,67 @@ export const config = {
 };
 
 /**
- * Specialized Multi-Model Registry with Zero-Downtime Automatic Fallback Chains.
+ * Specialized 5-Provider Multi-Model Registry with Zero-Downtime Automatic Fallback Chains.
  * Every primary model can be overridden from Vercel Environment Variables without touching code.
  */
 export const MODEL_REGISTRY: Record<ModelTaskType, ModelCandidate[]> = {
     // 1. Single-Pass AI Maestro (Intent Routing + Fast JSON Extraction for Tasks/Expenses)
     MAESTRO_FAST: [
         {
-            provider: "gemini",
-            model: process.env.GEMINI_FAST_MODEL || "gemini-3.1-flash-lite"
+            provider: "cerebras",
+            model: process.env.CEREBRAS_MODEL || "llama-3.3-70b"
         },
         {
             provider: "gemini",
-            model: "gemini-2.5-flash"
-        },
-        {
-            provider: "gemini",
-            model: "gemini-2.5-flash-lite"
+            model: process.env.GEMINI_FAST_MODEL || "gemini-3.5-flash-lite"
         },
         {
             provider: "groq",
-            model: process.env.GROQ_CHAT_MODEL || "qwen/qwen3.8-27b"
+            model: process.env.GROQ_CHAT_MODEL || "llama-3.3-70b-versatile"
+        },
+        {
+            provider: "gemini",
+            model: "gemini-4-hydrogen"
+        },
+        {
+            provider: "github",
+            model: process.env.GITHUB_MODEL || "gpt-4o-mini"
+        },
+        {
+            provider: "openrouter",
+            model: process.env.OPENROUTER_MODEL || "openrouter/free"
         }
     ],
 
-    // 2. Main Egyptian Arabic Chat Persona (Fast, natural Egyptian dialect, reasoning disabled)
+    // 2. Main Egyptian Arabic Chat Persona (Fast, reliable production models first)
     CHAT_EGYPTIAN: [
         {
+            provider: "cerebras",
+            model: process.env.CEREBRAS_MODEL || "llama-3.3-70b"
+        },
+        {
+            provider: "gemini",
+            model: process.env.GEMINI_FAST_MODEL || "gemini-3.5-flash-lite"
+        },
+        {
             provider: "groq",
-            model: process.env.GROQ_CHAT_MODEL || "qwen/qwen3.8-27b"
+            model: process.env.GROQ_CHAT_MODEL || "llama-3.3-70b-versatile"
+        },
+        {
+            provider: "gemini",
+            model: "gemini-4-hydrogen"
         },
         {
             provider: "groq",
             model: "openai/gpt-oss-120b"
         },
         {
-            provider: "groq",
-            model: "openai/gpt-oss-20b"
+            provider: "github",
+            model: process.env.GITHUB_MODEL || "gpt-4o-mini"
         },
         {
-            provider: "gemini",
-            model: process.env.GEMINI_FAST_MODEL || "gemini-3.1-flash-lite"
-        },
-        {
-            provider: "gemini",
-            model: "gemini-2.5-flash"
+            provider: "openrouter",
+            model: process.env.OPENROUTER_MODEL || "openrouter/free"
         }
     ],
 
@@ -117,15 +157,11 @@ export const MODEL_REGISTRY: Record<ModelTaskType, ModelCandidate[]> = {
     VISION_AND_SCHEDULE: [
         {
             provider: "gemini",
-            model: process.env.GEMINI_VISION_MODEL || "gemini-3.5-flash"
+            model: process.env.GEMINI_VISION_MODEL || "gemini-4-hydrogen"
         },
         {
             provider: "gemini",
-            model: "gemini-3.1-flash-lite"
-        },
-        {
-            provider: "gemini",
-            model: "gemini-2.5-flash"
+            model: "gemini-3.5-flash-lite"
         }
     ],
 
@@ -133,19 +169,27 @@ export const MODEL_REGISTRY: Record<ModelTaskType, ModelCandidate[]> = {
     DEEP_ANALYSIS: [
         {
             provider: "gemini",
-            model: process.env.GEMINI_PRO_MODEL || "gemini-3.1-pro-preview"
+            model: process.env.GEMINI_PRO_MODEL || "gemini-4-argon"
         },
         {
             provider: "gemini",
-            model: "gemini-2.5-pro"
-        },
-        {
-            provider: "gemini",
-            model: "gemini-3.5-flash"
+            model: "gemini-4-hydrogen"
         },
         {
             provider: "groq",
-            model: "openai/gpt-oss-120b"
+            model: process.env.GROQ_CHAT_MODEL || "llama-3.3-70b-versatile"
+        },
+        {
+            provider: "cerebras",
+            model: process.env.CEREBRAS_MODEL || "llama-3.3-70b"
+        },
+        {
+            provider: "github",
+            model: process.env.GITHUB_MODEL || "gpt-4o-mini"
+        },
+        {
+            provider: "openrouter",
+            model: process.env.OPENROUTER_MODEL || "openrouter/free"
         }
     ],
 
@@ -153,19 +197,15 @@ export const MODEL_REGISTRY: Record<ModelTaskType, ModelCandidate[]> = {
     VOICE_TRANSCRIBE: [
         {
             provider: "groq",
-            model: process.env.GROQ_AUDIO_MODEL || "whisper-large-v3"
-        },
-        {
-            provider: "groq",
-            model: "whisper-large-v3-turbo"
+            model: process.env.GROQ_AUDIO_MODEL || "whisper-large-v3-turbo"
         },
         {
             provider: "gemini",
-            model: process.env.GEMINI_FAST_MODEL || "gemini-3.1-flash-lite"
+            model: "gemini-3.5-transcribe"
         },
         {
             provider: "gemini",
-            model: "gemini-2.5-flash"
+            model: "gemini-4-hydrogen"
         }
     ]
 };
@@ -183,8 +223,21 @@ export function validateRequiredConfig(): void {
     config.SUPABASE_URL;
     config.SUPABASE_SERVICE_ROLE_KEY;
 
-    if (!config.GEMINI_API_KEY && !config.GROQ_API_KEY) {
-        console.warn("[Config] WARNING: Neither GEMINI_API_KEY nor GROQ_API_KEY is set!");
+    const hasAnyAiProvider = Boolean(
+        config.GEMINI_API_KEY ||
+            config.GEMINI_API_KEYS ||
+            config.GROQ_API_KEY ||
+            config.GROQ_API_KEYS ||
+            config.CEREBRAS_API_KEY ||
+            config.CEREBRAS_API_KEYS ||
+            config.GITHUB_MODELS_TOKEN ||
+            config.GITHUB_MODELS_TOKENS ||
+            config.OPENROUTER_API_KEY ||
+            config.OPENROUTER_API_KEYS
+    );
+
+    if (!hasAnyAiProvider) {
+        console.warn("[Config] WARNING: No AI provider API keys are configured!");
     }
     console.log(`[Config] Core config validated. Locked to ADMIN_ID=${config.ADMIN_ID}`);
 }
